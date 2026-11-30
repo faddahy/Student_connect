@@ -5,6 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 const PROTECTED = [
   "/discover", "/matches", "/chat", "/profile", "/onboarding", "/admin",
   "/feed", "/games", "/anonymous", "/wallet", "/verify", "/kyc", "/u", "/groups", "/post", "/messages", "/secret",
+  "/search", "/notifications", "/marketplace", "/fundraiser", "/saved",
 ];
 
 const DEMO_PEOPLE = new Set(["ada", "tunde", "yagyok"]);

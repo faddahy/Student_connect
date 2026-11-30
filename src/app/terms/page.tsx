@@ -9,8 +9,8 @@ export default function Terms() {
       <p>These Terms govern your use of {APP_NAME} (the &ldquo;Service&rdquo;). By creating an account you agree to them. If you don&apos;t agree, don&apos;t use the Service.</p>
       <h2>1. Eligibility</h2>
       <ul>
-        <li>You must be at least 18 years old.</li>
-        <li>You must be 18 or older and sign up with an email address you control. Any provider, including Gmail, is accepted.</li>
+        <li>You must be at least 13 years old to create an account.</li>
+        <li>Dating, transactional dating, and every other 18+ room stay closed until you are 18. Sign up with an email address you control. Any provider, including Gmail, is accepted.</li>
         <li>You must not have been previously banned from the Service.</li>
       </ul>
       <h2>2. Your account</h2>
@@ -22,7 +22,7 @@ export default function Terms() {
       <h2>5. Safety disclaimer</h2>
       <p>{APP_NAME} does not run criminal background checks and cannot guarantee the identity or intentions of members. You are solely responsible for your interactions with other members, online and offline. Please follow the safety tips in our Community Guidelines.</p>
       <h2>6. Advertising</h2>
-      <p>The Service is free and supported by third-party advertising, including Google AdSense. There are no paid features and no payments between members and {APP_NAME}.</p>
+      <p>The Service can show founder-placed ads and third-party advertising, including Google AdSense where enabled. Marketplace listings are between members. Fundraiser contributions are sponsorships: {APP_NAME} takes an equity share and does not hand over raw raised cash. It sponsors an approved idea by buying the submitted tools and equipment, securing a shop when needed, providing targeted operating funds, and assigning a co-executive.</p>
       <h2>7. Moderation and termination</h2>
       <p>We may remove content, suspend or ban accounts that break these Terms or the Community Guidelines, at our discretion. You may delete your account at any time from your profile page.</p>
       <h2>8. No warranty and limitation of liability</h2>

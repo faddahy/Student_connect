@@ -33,10 +33,10 @@ export default async function Home() {
           {APP_NAME} keeps the main feed in words so it can live on free hosting. Dating, games, and the Secret Zone sit in their own rooms.
         </p>
         <div className="mx-auto mt-8 flex max-w-xs flex-col gap-3">
-          <Link href="/feed" className="btn-primary text-lg">Open the demo feed</Link>
+          <Link href="/feed" className="btn-primary text-lg">Enter Luckey</Link>
           <Link href="/signup" className="btn-ghost">Create an account</Link>
         </div>
-        <p className="mt-3 text-xs text-ink/40">18+ · Any email · You will follow @yagyok</p>
+        <p className="mt-3 text-xs text-ink/40">13+ to join · 18+ for dating · Any email · You will follow @yagyok</p>
       </section>
 
       <section className="mt-16 grid gap-4 sm:grid-cols-2">

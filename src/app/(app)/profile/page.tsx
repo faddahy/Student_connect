@@ -1,15 +1,36 @@
 import { requireUser } from "@/lib/session";
 import { ProfileView } from "@/components/social/ProfileView";
+import { LiveProfile } from "@/components/social/LiveProfile";
 import { personByUsername } from "@/lib/demo/data";
 import type { DemoPerson } from "@/lib/demo/data";
 import type { Region } from "@/lib/engine";
+import { isSupabaseConfigured } from "@/lib/config";
+import { loadProfileBundle } from "@/lib/social/load";
 
 export const metadata = { title: "Your profile" };
+export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
   const session = await requireUser();
   const { profile } = session;
   if (!profile) return null;
+  if (session.supabase && isSupabaseConfigured() && profile.username) {
+    const bundle = await loadProfileBundle(session.supabase, profile.username, session.user.id).catch(() => null);
+    if (bundle) {
+      return (
+        <LiveProfile
+          person={bundle.author}
+          self
+          followers={bundle.followers}
+          following={bundle.following}
+          posts={bundle.posts}
+          replies={bundle.replies}
+          liked={bundle.liked}
+          viewerFollows={false}
+        />
+      );
+    }
+  }
   const person = session.persona ?? personByUsername(profile.username || "") ?? profileAsPerson(profile);
   return <ProfileView person={person} viewer={person.username} self profile={profile} />;
 }
@@ -24,7 +45,7 @@ function profileAsPerson(profile: NonNullable<Awaited<ReturnType<typeof requireU
     region: (profile.region as Region) || "nigeria",
     nigerian: profile.region !== "foreign" && profile.region !== "africa",
     blueTick: Boolean(profile.blue_tick),
-    admin: false,
+    admin: Boolean(profile.is_founder),
     earningsNgn: profile.earnings_ngn ?? 0,
     plan: (profile.premium_plan as DemoPerson["plan"]) ?? null,
     straightPremiumMonths: profile.straight_premium_months ?? 0,

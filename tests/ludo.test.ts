@@ -62,14 +62,32 @@ describe("classic naija ludo", () => {
     expect(next.dice).toEqual([]);
   });
 
+  it("gives each 2-player side two opposite colours", () => {
+    const state = createLudo("pass", 2);
+    expect(state.seats).toEqual([0, 1, 2, 3]);
+    expect(state.owners).toEqual([0, 1, 0, 1]);
+    expect(state.tokens).toHaveLength(4);
+    expect(state.tokens.every((row) => row.length === 4)).toBe(true);
+  });
+
   it("sends a captured token home and takes the capturing seed straight home", () => {
     const state = createLudo("pass", 2);
     state.tokens[0][0] = 49;
-    state.tokens[1][0] = 24;
+    state.tokens[1][0] = 37;
     state.dice = [1];
     const next = applyMove(state, 0, 0);
     expect(next.tokens[0][0]).toBe(56);
     expect(next.tokens[1][0]).toBe(-1);
+  });
+
+  it("does not peck a colour controlled by the same player", () => {
+    const state = createLudo("pass", 2);
+    state.tokens[0][0] = 49;
+    state.tokens[2][0] = 24;
+    state.dice = [1];
+    const next = applyMove(state, 0, 0);
+    expect(next.tokens[2][0]).toBe(24);
+    expect(next.tokens[0][0]).toBe(50);
   });
 
   it("leaves the colored home lane safe and still requires an exact finish", () => {

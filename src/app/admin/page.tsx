@@ -5,6 +5,8 @@ import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
 import { isSupabaseConfigured, photoUrl, REPORT_REASONS } from "@/lib/config";
 import { AdminConsole } from "@/components/social/AdminConsole";
 import { banUser, setReportStatus, unbanUser } from "./actions";
+import { FinanceForm, FounderAdForm, FundraiserAdmin } from "@/components/social/FounderTools";
+import type { LiveFundraiser } from "@/lib/social/types";
 
 export const metadata = { title: "Admin", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -35,6 +37,44 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : { data: [] as P[] };
   const byId = new Map((people as P[]).map((p) => [p.id, p]));
   const reasonLabel = (r: string) => REPORT_REASONS.find((x) => x.value === r)?.label ?? r;
+
+  const pendingQuery = await admin.from("fundraisers").select("id, owner_id, title, plan, target_ngn, funded_ngn, status, reference_code, created_at").eq("status", "pending");
+  const financeQuery = await admin.from("platform_finance").select("bank_name, account_name, account_number, instructions").eq("id", 1).maybeSingle();
+  const receiptQuery = await admin.from("fundraiser_contributions").select("id, fundraiser_id, amount_ngn, message, status").eq("status", "pending");
+  const phaseError = pendingQuery.error?.message || financeQuery.error?.message || receiptQuery.error?.message;
+  const needQuery = pendingQuery.data?.length
+    ? await admin.from("fundraiser_needs").select("id, fundraiser_id, label, quantity, estimated_ngn").in("fundraiser_id", pendingQuery.data.map((row) => row.id))
+    : { data: [] as { id: string; fundraiser_id: string; label: string; quantity: number; estimated_ngn: number | null }[] };
+  const pending: LiveFundraiser[] = (pendingQuery.data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    plan: row.plan,
+    targetNgn: Number(row.target_ngn),
+    fundedNgn: Number(row.funded_ngn),
+    status: row.status,
+    referenceCode: row.reference_code,
+    createdAt: row.created_at,
+    owner: { id: row.owner_id, username: "member", displayName: "Member", bio: "", photo: null, blueTick: false, founder: false },
+    needs: (needQuery.data ?? []).filter((need) => need.fundraiser_id === row.id).map((need) => ({
+      id: need.id,
+      label: need.label,
+      quantity: need.quantity,
+      estimatedNgn: need.estimated_ngn === null ? null : Number(need.estimated_ngn),
+    })),
+  }));
+  const receipts = (receiptQuery.data ?? []).map((row) => ({
+    id: row.id as string,
+    fundraiserId: row.fundraiser_id as string,
+    amount: Number(row.amount_ngn),
+    message: (row.message as string | null) ?? null,
+    status: row.status as string,
+  }));
+  const finance = {
+    bank_name: (financeQuery.data?.bank_name as string) || "Luckey Finance",
+    account_name: (financeQuery.data?.account_name as string) || "Luckey Sponsorship",
+    account_number: (financeQuery.data?.account_number as string) || "0000000000",
+    instructions: (financeQuery.data?.instructions as string) || "Use the campaign reference as the transfer description.",
+  };
 
   return (
     <main className="mx-auto max-w-3xl p-4">
@@ -95,6 +135,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <form action={unbanUser}><input type="hidden" name="userId" value={b.id} /><button className="btn-ghost py-2 text-sm">Unban</button></form>
           </div>
         )) : <p className="text-sm text-ink/50">None.</p>}
+      </div>
+
+      <div className="mt-10 space-y-4">
+        <FounderAdForm />
+        <FinanceForm bankName={finance.bank_name} accountName={finance.account_name} accountNumber={finance.account_number} instructions={finance.instructions} />
+        <FundraiserAdmin pending={pending} contributions={receipts} />
+        {phaseError && <p className="text-sm text-amber-200">Run supabase/migrations/20261130120000_luckey_next_phase.sql to enable founder ads and fundraisers. {phaseError}</p>}
       </div>
     </main>
   );

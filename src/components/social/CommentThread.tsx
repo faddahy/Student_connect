@@ -7,6 +7,8 @@ import { personByUsername } from "@/lib/demo/data";
 import type { HouseAd } from "@/lib/demo/data";
 import type { FeedComment, FeedPost } from "@/lib/demo/feed-store";
 import { MimicAd } from "@/components/social/MimicAd";
+import { FounderBadge } from "@/components/social/FounderBadge";
+import { FOUNDER_USERNAME } from "@/lib/config";
 
 export function CommentThread({
   post,
@@ -142,6 +144,7 @@ function CommentRow({
     <article className="text-sm leading-relaxed">
       <p>
         <Link href={`/u/${comment.author}`} className="font-semibold">@{comment.author}</Link>
+        {comment.author === FOUNDER_USERNAME && <FounderBadge className="ml-1" />}
         {info.premium && <span className="ml-1 text-[10px] font-semibold uppercase tracking-wider text-sky-300">Premium</span>}
         {badge && <span className="ml-1 text-[10px] font-semibold uppercase tracking-wider text-ink/45">{badge}</span>}
       </p>
