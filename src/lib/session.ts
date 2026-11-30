@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { MyProfile } from "@/lib/types";
 
 const PROFILE_COLUMNS =
-  "id,email,display_name,dob,gender,interested_in,department,level,bio,interests,photos,onboarded,is_banned,username,region,blue_tick,kyc_status,premium_plan,straight_premium_months,straight_active_days,earnings_ngn,held_ngn";
+  "id,email,display_name,dob,gender,interested_in,department,level,bio,interests,photos,onboarded,is_banned,username,region,blue_tick,kyc_status,premium_plan,straight_premium_months,straight_active_days,earnings_ngn,held_ngn,is_founder,role,notification_tabs";
 
 export async function requireUser() {
   if (!isSupabaseConfigured()) {
@@ -60,5 +60,8 @@ function personaToProfile(person: DemoPerson): MyProfile {
     straight_active_days: person.straightActiveDays,
     earnings_ngn: person.earningsNgn,
     held_ngn: person.username === "ada" ? 100 : 0,
+    is_founder: person.username === "yagyok",
+    role: person.admin ? "founder" : "member",
+    notification_tabs: ["comments", "likes", "replies", "alerts"],
   };
 }

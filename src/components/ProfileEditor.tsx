@@ -5,24 +5,12 @@ import { useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
 import { DEPARTMENTS, GENDERS, INTERESTS, LEVELS, isSupabaseConfigured, photoUrl } from "@/lib/config";
+import { ADULT_AGE, MIN_ACCOUNT_AGE, ageFromDob, dobLimit } from "@/lib/age";
+import { followFounder } from "@/app/actions/phase";
 import type { Gender, MyProfile } from "@/lib/types";
 import { FormStatus } from "@/components/FormStatus";
 
 const MAX_PHOTOS = 4;
-
-function maxDob(): string {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 18);
-  return d.toISOString().slice(0, 10);
-}
-
-function ageFrom(dob: string): number {
-  const b = new Date(dob);
-  const n = new Date();
-  let a = n.getFullYear() - b.getFullYear();
-  if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
-  return a;
-}
 
 export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "onboarding" | "edit" }) {
   const live = isSupabaseConfigured();
@@ -112,7 +100,8 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
     setMessage(undefined);
     if (displayName.trim().length < 2) return setError("Enter your first name or nickname.");
     if (!dob) return setError("Enter your date of birth.");
-    if (ageFrom(dob) < 18) return setError("You must be 18 or older.");
+    const age = ageFromDob(dob);
+    if (age === null || age < MIN_ACCOUNT_AGE) return setError(`You must be ${MIN_ACCOUNT_AGE} or older.`);
     if (!gender) return setError("Select your gender.");
     if (!interestedIn.length) return setError("Select who you're interested in.");
     if (!photos.length) return setError("Add at least one clear photo of yourself.");
@@ -142,6 +131,7 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
     setSaving(false);
     if (err) return setError(err.message);
     if (mode === "onboarding") {
+      await followFounder();
       router.push("/feed");
       router.refresh();
     } else {
@@ -186,8 +176,8 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
 
       <div>
         <label className="label" htmlFor="dob">Date of birth</label>
-        <input id="dob" type="date" className="input" max={maxDob()} value={dob} disabled={dobLocked} onChange={(e) => setDob(e.target.value)} />
-        <p className="mt-1 text-xs text-ink/50">{dobLocked ? "Contact support to correct your date of birth." : "You must be 18+. Only your age is shown to others."}</p>
+        <input id="dob" type="date" className="input" min={dobLimit(80)} max={dobLimit(MIN_ACCOUNT_AGE)} value={dob} disabled={dobLocked} onChange={(e) => setDob(e.target.value)} />
+        <p className="mt-1 text-xs text-ink/50">{dobLocked ? "Contact support to correct your date of birth." : `You must be ${MIN_ACCOUNT_AGE}+. Dating and 18+ rooms stay closed until you are ${ADULT_AGE}. Only your age is shown to others.`}</p>
       </div>
 
       <div>

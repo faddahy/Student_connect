@@ -9,7 +9,9 @@ import { naira } from "@/lib/format";
 import { submitComplaint } from "@/app/actions/social";
 import { addComplaint, addContentReport } from "@/lib/demo/requests-store";
 import { blockUser, reportUser } from "@/app/actions/safety";
+import { FounderBadge } from "@/components/social/FounderBadge";
 import { WithdrawalForm } from "@/components/social/WithdrawalForm";
+import { FOUNDER_USERNAME } from "@/lib/config";
 import { ProfileEditor } from "@/components/ProfileEditor";
 import type { MyProfile } from "@/lib/types";
 
@@ -43,6 +45,7 @@ export function ProfileView({
   const [following, setFollowing] = useState(Boolean(PEOPLE.find((item) => item.username === viewer)?.follows.includes(person.username)));
   const [complaint, setComplaint] = useState("");
   const [note, setNote] = useState<string>();
+  const [list, setList] = useState<"followers" | "following" | null>(null);
   const followers = PEOPLE.filter((item) => item.follows.includes(person.username));
   const followingList = PEOPLE.filter((item) => person.follows.includes(item.username));
   const mine = posts.filter((post) => post.author === person.username);
@@ -63,7 +66,7 @@ export function ProfileView({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={avatarUri(person.displayName, person.color)} alt="" className="h-16 w-16 rounded-full" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-black">{person.displayName}</h1>
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-black">{person.displayName} {person.username === FOUNDER_USERNAME && <FounderBadge />}</h1>
           <p className="text-sm text-ink/70">
             @{person.username} {person.blueTick && <span className="text-sky-400" aria-label="Blue tick">●</span>}
           </p>
@@ -97,9 +100,29 @@ export function ProfileView({
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <Stat label="Posts" value={mine.length} />
-        <Stat label="Followers" value={followers.length} />
-        <Stat label="Following" value={followingList.length} />
+        <Stat label="Followers" value={followers.length} onClick={() => setList("followers")} />
+        <Stat label="Following" value={followingList.length} onClick={() => setList("following")} />
       </div>
+      {list && (
+        <section className="card mt-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold capitalize">{list}</h2>
+            <button type="button" className="text-sm text-ink/50" onClick={() => setList(null)}>Close</button>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {(list === "followers" ? followers : followingList).map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-2">
+                <Link href={`/u/${item.username}`}>
+                  <p className="font-semibold">{item.displayName} {item.username === FOUNDER_USERNAME && <FounderBadge />}</p>
+                  <p className="text-xs text-ink/50">@{item.username}</p>
+                </Link>
+                <Link href={`/u/${item.username}`} className="chip px-2 py-1 text-xs">View</Link>
+              </li>
+            ))}
+            {(list === "followers" ? followers : followingList).length === 0 && <li className="text-sm text-ink/50">No one here yet.</li>}
+          </ul>
+        </section>
+      )}
       <p className="mt-2 text-center text-xs text-ink/45">
         {followers.map((item) => item.username).join(", ") || "No followers yet"}
         {followingList.length > 0 && ` · follows ${followingList.map((item) => item.username).join(", ")}`}
@@ -140,7 +163,7 @@ export function ProfileView({
             <Link href="/wallet" className="mt-3 inline-block text-sm font-semibold text-brand-200">Open wallet</Link>
           </section>
           <div className="mt-3"><WithdrawalForm person={person} /></div>
-          <section className="card mt-3">
+          <section id="complaint" className="card mt-3">
             <h2 className="font-bold">Safety and support</h2>
             <form
               className="mt-3 space-y-2"
@@ -165,11 +188,13 @@ export function ProfileView({
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl bg-white/5 px-2 py-3">
+function Stat({ label, value, onClick }: { label: string; value: number; onClick?: () => void }) {
+  const body = (
+    <>
       <p className="text-lg font-black">{value}</p>
       <p className="text-[11px] font-semibold uppercase tracking-wider text-ink/45">{label}</p>
-    </div>
+    </>
   );
+  if (!onClick) return <div className="rounded-2xl bg-white/5 px-2 py-3">{body}</div>;
+  return <button type="button" className="rounded-2xl bg-white/5 px-2 py-3" onClick={onClick}>{body}</button>;
 }

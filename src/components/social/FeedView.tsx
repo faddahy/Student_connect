@@ -17,7 +17,10 @@ import { feedAllowsMedia, insertInlineAds, netScore, repostPermissions } from "@
 import { hoursAgoLabel } from "@/lib/format";
 import { MimicAd } from "@/components/social/MimicAd";
 import { ActionBar } from "@/components/social/ActionBar";
+import { FounderBadge } from "@/components/social/FounderBadge";
+import { OverflowButton, PostOverflow, ShareChooser, useLocalBookmarks } from "@/components/social/PostTools";
 import { RepostSheet } from "@/components/social/RepostSheet";
+import { FOUNDER_USERNAME } from "@/lib/config";
 import { reportContent } from "@/app/actions/social";
 import { addContentReport } from "@/lib/demo/requests-store";
 
@@ -38,6 +41,9 @@ export function FeedView({
   const [reportId, setReportId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
   const [details, setDetails] = useState("");
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [shareId, setShareId] = useState<string | null>(null);
+  const bookmarks = useLocalBookmarks();
 
   const visible = useMemo(
     () =>
@@ -107,7 +113,10 @@ export function FeedView({
               original={original}
               onNotice={setNotice}
               onRepost={(id) => setRepostId(id)}
-              onReport={(id) => setReportId(id)}
+              bookmarked={bookmarks.ids.includes(post.kind === "distribute" && original ? original.id : post.id)}
+              onBookmark={(id) => bookmarks.toggle(id)}
+              onMenu={(id) => setMenuId(id)}
+              onSharePick={(id) => setShareId(id)}
             />
           );
         })}
@@ -124,6 +133,44 @@ export function FeedView({
         }}
       />
 
+      <PostOverflow
+        open={Boolean(menuId)}
+        bookmarked={menuId ? bookmarks.ids.includes(menuId) : false}
+        canDelete={Boolean(menuId && items.find((item) => item.id === menuId)?.author === viewer)}
+        onClose={() => setMenuId(null)}
+        onBookmark={() => {
+          if (menuId) bookmarks.toggle(menuId);
+          setMenuId(null);
+        }}
+        onReport={() => {
+          if (menuId) setReportId(menuId);
+          setMenuId(null);
+        }}
+        onCopy={() => {
+          if (menuId) void navigator.clipboard?.writeText(`${window.location.origin}/post/${menuId}`);
+          setNotice("Link copied.");
+          setMenuId(null);
+        }}
+        onDelete={() => {
+          setNotice("Delete is saved to your account once Supabase is connected.");
+          setMenuId(null);
+        }}
+      />
+      <ShareChooser
+        open={Boolean(shareId)}
+        body={items.find((item) => item.id === shareId)?.body || ""}
+        url={shareId ? `${typeof window === "undefined" ? "" : window.location.origin}/post/${shareId}` : ""}
+        displayName={personByUsername(items.find((item) => item.id === shareId)?.author || "")?.displayName || "Member"}
+        username={items.find((item) => item.id === shareId)?.author || "member"}
+        founder={(items.find((item) => item.id === shareId)?.author || "") === FOUNDER_USERNAME}
+        blueTick={Boolean(personByUsername(items.find((item) => item.id === shareId)?.author || "")?.blueTick)}
+        onClose={() => setShareId(null)}
+        onDone={(message) => {
+          if (shareId) sharePost(shareId);
+          setNotice(message);
+          setShareId(null);
+        }}
+      />
       {reportId && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3" onClick={() => setReportId(null)}>
           <form
@@ -157,14 +204,20 @@ function PostCard({
   original,
   onNotice,
   onRepost,
-  onReport,
+  bookmarked,
+  onBookmark,
+  onMenu,
+  onSharePick,
 }: {
   post: FeedPost;
   viewer: string;
   original?: FeedPost;
   onNotice: (message: string) => void;
   onRepost: (id: string) => void;
-  onReport: (id: string) => void;
+  bookmarked: boolean;
+  onBookmark: (id: string) => void;
+  onMenu: (id: string) => void;
+  onSharePick: (id: string) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
   const engaged = post.kind === "distribute" && original ? original : post;
@@ -183,10 +236,7 @@ function PostCard({
   }, [post.id, viewer]);
 
   function share() {
-    sharePost(engaged.id);
-    const url = `${window.location.origin}/post/${engaged.id}`;
-    void navigator.clipboard?.writeText(url);
-    onNotice("Share link copied.");
+    onSharePick(engaged.id);
   }
 
   return (
@@ -195,6 +245,9 @@ function PostCard({
       className="card"
       data-testid={post.kind === "distribute" ? "distribute-post" : post.kind === "contribute" ? "contribute-post" : "original-post"}
     >
+      <div className="flex justify-end">
+        <OverflowButton onClick={() => onMenu(engaged.id)} />
+      </div>
       {post.kind === "distribute" && (
         <p className="mb-3 text-sm text-ink/60">
           <span className="font-semibold text-ink">@{post.author} reposted</span>
@@ -237,7 +290,7 @@ function PostCard({
         onShare={share}
         onRepost={() => onRepost(engaged.id)}
       />
-      <button type="button" className="mt-2 text-xs font-semibold text-ink/40" onClick={() => onReport(post.id)}>Report</button>
+      <button type="button" className="mt-2 text-xs font-semibold text-ink/40" onClick={() => onBookmark(engaged.id)}>{bookmarked ? "Saved" : "Save"}</button>
     </article>
   );
 }
@@ -268,6 +321,7 @@ function Header({
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-bold">
           <Link href={`/u/${username}`}>@{username}</Link>
+          {username === FOUNDER_USERNAME && <FounderBadge />}
           {blueTick && <BlueTick />}
           {kind === "contribute" && <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-200">Quote</span>}
         </p>

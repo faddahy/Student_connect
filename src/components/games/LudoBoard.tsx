@@ -12,11 +12,13 @@ import {
   LUDO_NAMES,
   LUDO_TRACK,
   LUDO_YARD,
+  humanToMove,
   nameOf,
   playRoll,
   rollTwoDice,
   stepAi,
   tokenCell,
+  winnerLabel,
   type LudoState,
 } from "@/lib/games/ludo";
 import { StakeBar } from "@/components/games/StakeBar";
@@ -114,13 +116,13 @@ export function LudoBoard() {
           ))}
         </div>
       )}
-      <button type="button" className="btn-primary mt-4 w-full" disabled={state.dice.length > 0 || state.winner !== null || (mode === "ai" && state.turn !== 0)} onClick={roll}>
-        {state.winner !== null ? `${nameOf(state, state.winner)} wins` : `Roll for ${nameOf(state)}`}
+      <button type="button" className="btn-primary mt-4 w-full" disabled={state.dice.length > 0 || state.winner !== null || !humanToMove(state)} onClick={roll}>
+        {state.winner !== null ? `${winnerLabel(state)} wins` : `Roll for ${nameOf(state)}`}
       </button>
       <ul className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink/60">
         <li>Two dice. Only a single 6 leaves home.</li>
-        <li>No safe squares on the outer track.</li>
-        <li>A capture sends them home and your seed counts out.</li>
+        <li>{players === 2 ? "You play Red and Yellow. Opponent plays Green and Blue." : "Each player has one colour."}</li>
+        <li>A capture sends them home and your seed counts out. Your own colours are safe from you.</li>
         <li>Double 6 rolls again. Three in a row forfeits.</li>
       </ul>
     </div>

@@ -29,7 +29,7 @@ export const LUDO_YARD: ReadonlyArray<ReadonlyArray<readonly [number, number]>> 
   [[10, 1], [10, 4], [13, 1], [13, 4]],
 ];
 
-/** Red, green, yellow, blue. Two-player games use red (0) and yellow (2). */
+/** Red, green, yellow, blue, clockwise. Two-player games use every colour. */
 export const LUDO_OFFSET = [0, 13, 26, 39] as const;
 
 /**
@@ -51,8 +51,11 @@ export interface DieMove {
 export interface LudoState {
   /** -1 yard, 0–50 main-track steps from that player's start, 51–55 home lane, 56 finished. */
   tokens: number[][];
-  /** Active seat indexes into the 4-player board. */
+  /** Colour seats in turn order. Two-player games still walk all four colours. */
   seats: number[];
+  /** Which player owns each seat. In a 2-player game, owners alternate around the board. */
+  owners: number[];
+  players: 2 | 4;
   turn: number;
   /** Dice still waiting to be played. Empty while the turn is waiting for a roll. */
   dice: number[];
@@ -66,10 +69,13 @@ export interface LudoState {
 }
 
 export function createLudo(mode: "ai" | "pass", players: 2 | 4 = 2): LudoState {
-  const seats = players === 2 ? [0, 2] : [0, 1, 2, 3];
+  const seats = [0, 1, 2, 3];
+  const owners = players === 2 ? [0, 1, 0, 1] : [0, 1, 2, 3];
   return {
     tokens: seats.map(() => [-1, -1, -1, -1]),
     seats,
+    owners,
+    players,
     turn: 0,
     dice: [],
     shownDice: null,
@@ -77,11 +83,26 @@ export function createLudo(mode: "ai" | "pass", players: 2 | 4 = 2): LudoState {
     doubleSixStreak: 0,
     winner: null,
     message:
-      mode === "ai"
-        ? "You are Red. All four tokens start at home. Only a single 6 brings one out."
-        : "Pass-and-play. All tokens start at home. Red rolls first.",
+      players === 2
+        ? mode === "ai"
+          ? "You play Red and Yellow, opposite corners. The opponent plays Green and Blue. Only a single 6 brings a token out."
+          : "Two players, four colours. Red and Yellow face Green and Blue. Red rolls first."
+        : mode === "ai"
+          ? "You are Red. All four tokens start at home. Only a single 6 brings one out."
+          : "Pass-and-play. All tokens start at home. Red rolls first.",
     mode,
   };
+}
+
+export function humanToMove(state: LudoState): boolean {
+  if (state.mode !== "ai") return true;
+  return (state.owners[state.turn] ?? 0) === 0;
+}
+
+export function winnerLabel(state: LudoState): string {
+  if (state.winner === null) return "";
+  if (state.players === 2) return state.winner === 0 ? "Red & Yellow" : "Green & Blue";
+  return LUDO_NAMES[state.seats[state.winner] ?? 0];
 }
 
 export function rollDie(rng: () => number = Math.random): number {
@@ -181,6 +202,7 @@ export function applyMove(state: LudoState, tokenIndex: number, dieIndex: number
     if (square !== null) {
       next.tokens.forEach((tokens, owner) => {
         if (owner === next.turn) return;
+        if ((next.owners[owner] ?? owner) === (next.owners[next.turn] ?? next.turn)) return;
         tokens.forEach((their, index) => {
           if (their < 0 || their > 50) return;
           if (globalSquare(next.seats[owner], their) === square) {
@@ -196,11 +218,15 @@ export function applyMove(state: LudoState, tokenIndex: number, dieIndex: number
     landed = 56;
   }
   next.dice = next.dice.filter((_, index) => index !== dieIndex);
-  if (next.tokens[next.turn].every((cell) => cell === 56)) {
-    next.winner = next.turn;
+  const owner = next.owners[next.turn] ?? next.turn;
+  const playerDone = next.seats.every(
+    (_, index) => (next.owners[index] ?? index) !== owner || next.tokens[index].every((cell) => cell === 56),
+  );
+  if (playerDone) {
+    next.winner = owner;
     next.dice = [];
     next.bonusRoll = false;
-    next.message = `${nameOf(next)} brought every token home.`;
+    next.message = `${winnerLabel(next)} brought every token home.`;
     return next;
   }
   const detail = captured
@@ -225,14 +251,14 @@ export function moveToken(state: LudoState, tokenIndex: number): LudoState {
 }
 
 export function stepAi(state: LudoState, rng: () => number = Math.random): LudoState {
-  if (state.mode !== "ai" || state.turn === 0 || state.winner !== null) return state;
+  if (state.mode !== "ai" || humanToMove(state) || state.winner !== null) return state;
   let next = state;
   let guard = 0;
-  while (next.turn !== 0 && next.winner === null && guard < 24) {
+  while (!humanToMove(next) && next.winner === null && guard < 40) {
     guard += 1;
     if (next.dice.length === 0) {
       next = playRoll(next, rollTwoDice(rng));
-      if (next.winner !== null || next.turn === 0) break;
+      if (next.winner !== null || humanToMove(next)) break;
       if (next.dice.length === 0) continue;
     }
     const moves = legalMoves(next);
@@ -257,7 +283,7 @@ function pickAiMove(state: LudoState, moves: DieMove[]): DieMove {
     const square = globalSquare(seat, dest);
     if (square === null) return false;
     return state.tokens.some((tokens, owner) => {
-      if (owner === state.turn) return false;
+      if ((state.owners[owner] ?? owner) === (state.owners[state.turn] ?? state.turn)) return false;
       return tokens.some((their) => their >= 0 && their <= 50 && globalSquare(state.seats[owner], their) === square);
     });
   });
@@ -300,6 +326,7 @@ function clone(state: LudoState): LudoState {
     ...state,
     tokens: state.tokens.map((row) => [...row]),
     seats: [...state.seats],
+    owners: [...state.owners],
     dice: [...state.dice],
     shownDice: state.shownDice ? [state.shownDice[0], state.shownDice[1]] : null,
   };

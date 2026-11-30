@@ -23,6 +23,9 @@ export interface MyProfile {
   straight_active_days?: number;
   earnings_ngn?: number;
   held_ngn?: number;
+  is_founder?: boolean;
+  role?: string | null;
+  notification_tabs?: string[] | null;
 }
 
 export interface FeedProfile {
