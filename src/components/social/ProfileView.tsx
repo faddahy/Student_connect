@@ -136,15 +136,18 @@ export function ProfileView({
         ))}
       </div>
       <div className="mt-3 space-y-2">
+        {tab === "posts" && mine.length === 0 && <p className="card text-sm text-ink/50">No posts yet.</p>}
         {tab === "posts" && mine.map((post) => (
           <Link key={post.id} href={`/post/${post.id}`} className="card block text-sm">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-ink/40">{post.kind === "distribute" ? "Repost" : post.kind === "contribute" ? "Quote" : "Post"}</span>
             <p className="mt-1">{post.body || "Reposted a post"}</p>
           </Link>
         ))}
+        {tab === "replies" && replies.length === 0 && <p className="card text-sm text-ink/50">No replies yet.</p>}
         {tab === "replies" && replies.map(({ post, comment }) => (
           <Link key={comment.id} href={`/post/${post.id}`} className="card block text-sm">{comment.body}</Link>
         ))}
+        {tab === "likes" && liked.length === 0 && <p className="card text-sm text-ink/50">No likes yet.</p>}
         {tab === "likes" && liked.map((post) => (
           <Link key={post.id} href={`/post/${post.id}`} className="card block text-sm">{post.body || `@${post.author}`}</Link>
         ))}

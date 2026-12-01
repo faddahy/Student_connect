@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { ADS, POSTS, type DemoComment, type DemoPost } from "@/lib/demo/data";
+import { POSTS, type DemoComment, type DemoPost } from "@/lib/demo/data";
 import { distributeBlockedByDislike, repostPermissions, toggleReaction, type Reaction } from "@/lib/engine";
 
 export interface FeedComment {
@@ -67,25 +67,7 @@ function normalizePost(post: DemoPost): FeedPost {
 }
 
 function seed(): FeedPost[] {
-  const next = POSTS.map(normalizePost);
-  for (const ad of ADS) {
-    next.push({
-      id: adPostId(ad.id),
-      author: ad.username,
-      kind: "original",
-      body: ad.copy,
-      likes: [],
-      dislikes: [],
-      comments: [],
-      shares: 0,
-      views: ad.impressions,
-      hoursAgo: 1,
-      feedVisible: false,
-      sponsored: true,
-      viewedBy: [],
-    });
-  }
-  return next;
+  return POSTS.map(normalizePost);
 }
 
 let posts = seed();

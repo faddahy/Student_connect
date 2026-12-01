@@ -199,7 +199,8 @@ export function SecretRoom({ focus, blueTick = false, username = "you" }: { focu
         </section>
       ) : (
         <div className="mt-4 space-y-4">
-          {(creators.length ? creators : SECRET_CREATORS).map((creator) => {
+          {creators.length === 0 && <p className="card text-sm text-ink/50">No teasers yet.</p>}
+          {creators.map((creator) => {
             const person = personByUsername(creator.username) ?? personByUsername("zara");
             const own = creator.username === username;
             const on = subscribed.includes(creator.username);
