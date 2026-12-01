@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { BANK } from "@/lib/demo/data";
+import { submitBankTransfer } from "@/app/actions/phase";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/config";
 import {
   earningEligibility,
   subscriptionQuote,
@@ -21,7 +24,9 @@ export function VerifyPanel({ initialRegion = "nigeria" }: { initialRegion?: Reg
   const [plan, setPlan] = useState<PremiumPlan>(region === "nigeria" ? "monthly" : "yearly");
   const [reference, setReference] = useState("");
   const [receiptName, setReceiptName] = useState("");
+  const [receipt, setReceipt] = useState<File | null>(null);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string>();
 
   const plans: PremiumPlan[] = region === "nigeria" ? ["monthly", "fast_track"] : ["yearly"];
   const activePlan = plans.includes(plan) ? plan : plans[0];
@@ -72,8 +77,39 @@ export function VerifyPanel({ initialRegion = "nigeria" }: { initialRegion?: Reg
         className="card mt-3 space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!reference.trim() || !receiptName) return;
-          setSent(true);
+          if (!reference.trim() || !receipt) return;
+          void (async () => {
+            setError(undefined);
+            if (!isSupabaseConfigured()) {
+              setSent(true);
+              return;
+            }
+            const supabase = createClient();
+            const { data: userData } = await supabase.auth.getUser();
+            if (!userData.user) {
+              setError("Sign in again before sending the receipt.");
+              return;
+            }
+            const path = `${userData.user.id}/${crypto.randomUUID()}-${receipt.name.replace(/[^a-zA-Z0-9.]+/g, "")}`;
+            const { error: uploadError } = await supabase.storage.from("receipts").upload(path, receipt);
+            if (uploadError) {
+              setError(uploadError.message);
+              return;
+            }
+            const saved = await submitBankTransfer({
+              region,
+              plan: activePlan,
+              amount: quote.amount,
+              currency: quote.currency,
+              reference,
+              receiptPath: path,
+            });
+            if ("error" in saved && saved.error) {
+              setError(saved.error);
+              return;
+            }
+            setSent(true);
+          })();
         }}
       >
         <h2 className="font-bold">Send the receipt</h2>
@@ -83,9 +119,10 @@ export function VerifyPanel({ initialRegion = "nigeria" }: { initialRegion?: Reg
         </div>
         <div>
           <label className="label" htmlFor="receipt">Receipt image</label>
-          <input id="receipt" className="block w-full text-sm" type="file" accept="image/*,application/pdf" required onChange={(event) => setReceiptName(event.target.files?.[0]?.name ?? "")} />
+          <input id="receipt" className="block w-full text-sm" type="file" accept="image/*,application/pdf" required onChange={(event) => { const file = event.target.files?.[0] ?? null; setReceipt(file); setReceiptName(file?.name ?? ""); }} />
         </div>
         <button className="btn-primary w-full" type="submit">Submit for approval</button>
+        {error && <p className="text-sm text-rose-300">{error}</p>}
         {sent && <p className="text-sm text-emerald-300">Receipt {receiptName} is in the founder queue under {reference}.</p>}
       </form>
     </div>

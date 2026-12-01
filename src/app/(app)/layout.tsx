@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { AppMenu } from "@/components/AppMenu";
 import { isAdminEmail } from "@/lib/supabase/admin";
 import { isFounderAccount } from "@/lib/founder";
+import { isChosenUsername } from "@/lib/username";
 import { unreadCount } from "@/lib/social/load";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +23,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
     );
   }
-  if (!profile?.onboarded) redirect("/onboarding");
+  if (!profile?.onboarded || !isChosenUsername(profile.username)) redirect("/onboarding");
   if (!session.demo && session.supabase) {
-    await session.supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", user.id);
+    const last = profile.last_active ? new Date(profile.last_active).getTime() : 0;
+    if (!last || Date.now() - last > 15 * 60 * 1000) {
+      await session.supabase.from("profiles").update({ last_active: new Date().toISOString() }).eq("id", user.id);
+    }
   }
   const admin = session.demo ? Boolean(session.persona?.admin) : isAdminEmail(user.email);
   const founder = session.demo ? session.persona?.username === "yagyok" : isFounderAccount({ ...profile, email: user.email });
@@ -44,6 +48,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 </a>
               ))}
             </span>
+          )}
+          {(admin || founder) && (
+            <Link href="/admin" className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-navy">Admin</Link>
           )}
           <Link href="/search" aria-label="Search" className="grid h-9 w-9 place-items-center rounded-full bg-white/5 ring-1 ring-white/10">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" strokeLinecap="round" /></svg>

@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { acceptLiveCapture, kycRequirement } from "@/lib/engine";
+import { submitKyc } from "@/app/actions/phase";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/config";
 
 type Shot = { label: string; url: string };
 
@@ -9,6 +12,7 @@ export function KycCapture({ nigerianDefault = true }: { nigerianDefault?: boole
   const [nigerian, setNigerian] = useState(nigerianDefault);
   const [shots, setShots] = useState<Shot[]>([]);
   const [error, setError] = useState<string>();
+  const [sent, setSent] = useState<string>();
   const [live, setLive] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -128,9 +132,46 @@ export function KycCapture({ nigerianDefault = true }: { nigerianDefault?: boole
         <ShotPreview label={need} shot={documentShot} />
       </div>
       {selfie && documentShot && (
-        <p className="mt-4 rounded-2xl bg-emerald-400/10 px-3 py-2 text-sm text-emerald-200">
-          Live captures saved on this device. A reviewer confirms them before the blue tick turns on.
-        </p>
+        <div className="mt-4 space-y-2">
+          <button
+            type="button"
+            className="btn-primary w-full"
+            onClick={() => {
+              void (async () => {
+                setError(undefined);
+                if (!isSupabaseConfigured()) {
+                  setSent("Saved on this device. Connect Supabase to send it to Admin.");
+                  return;
+                }
+                const supabase = createClient();
+                const { data: userData } = await supabase.auth.getUser();
+                if (!userData.user) {
+                  setError("Sign in again before sending.");
+                  return;
+                }
+                const upload = async (dataUrl: string, name: string) => {
+                  const blob = await (await fetch(dataUrl)).blob();
+                  const path = `${userData.user!.id}/${name}-${crypto.randomUUID()}.jpg`;
+                  const { error: uploadError } = await supabase.storage.from("kyc").upload(path, blob, { contentType: "image/jpeg" });
+                  if (uploadError) throw new Error(uploadError.message);
+                  return path;
+                };
+                try {
+                  const selfiePath = await upload(selfie.url, "selfie");
+                  const documentPath = await upload(documentShot.url, "document");
+                  const saved = await submitKyc({ audience: nigerian ? "nigerian" : "other", selfiePath, documentPath });
+                  if ("error" in saved && saved.error) setError(saved.error);
+                  else setSent("Sent to Admin. A reviewer confirms it before the blue tick turns on.");
+                } catch (reason) {
+                  setError(reason instanceof Error ? reason.message : "Upload failed");
+                }
+              })();
+            }}
+          >
+            Send to Admin
+          </button>
+          {sent && <p className="rounded-2xl bg-emerald-400/10 px-3 py-2 text-sm text-emerald-200">{sent}</p>}
+        </div>
       )}
     </div>
   );

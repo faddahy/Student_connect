@@ -1,23 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
 
-/** Handles email confirmation / password reset links (PKCE `code` or `token_hash`). */
+/**
+ * Recovery and confirmation links land here.
+ * The token is not exchanged on GET. Email apps prefetch GET requests and that
+ * was marking a brand-new link as expired. The confirm page waits for a button.
+ */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get("code");
-  const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
-  let next = searchParams.get("next") || "/discover";
-  if (!next.startsWith("/") || next.startsWith("//")) next = "/discover";
-
-  const supabase = await createClient();
-  let ok = false;
-  if (code) {
-    ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
-  } else if (tokenHash && type) {
-    ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
-    if (type === "recovery") next = "/reset-password";
-  }
-  return NextResponse.redirect(ok ? `${origin}${next}` : `${origin}/login?error=link`);
+  const url = new URL(request.url);
+  const dest = new URL("/auth/confirm", url.origin);
+  url.searchParams.forEach((value, key) => {
+    dest.searchParams.set(key, value);
+  });
+  return NextResponse.redirect(dest);
 }

@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { MyProfile } from "@/lib/types";
 
 const PROFILE_COLUMNS =
+  "id,email,display_name,dob,gender,interested_in,department,level,bio,interests,photos,onboarded,is_banned,username,region,blue_tick,kyc_status,premium_plan,straight_premium_months,straight_active_days,earnings_ngn,held_ngn,is_founder,role,notification_tabs,account_title,last_active";
+const PROFILE_COLUMNS_FALLBACK =
   "id,email,display_name,dob,gender,interested_in,department,level,bio,interests,photos,onboarded,is_banned,username,region,blue_tick,kyc_status,premium_plan,straight_premium_months,straight_active_days,earnings_ngn,held_ngn,is_founder,role,notification_tabs";
 
 export async function requireUser() {
@@ -25,7 +27,10 @@ export async function requireUser() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: profile } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).single<MyProfile>();
+  const first = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).maybeSingle<MyProfile>();
+  const profile = first.error
+    ? (await supabase.from("profiles").select(PROFILE_COLUMNS_FALLBACK).eq("id", user.id).maybeSingle<MyProfile>()).data
+    : first.data;
   return {
     demo: false as const,
     supabase,

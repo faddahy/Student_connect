@@ -26,6 +26,8 @@ export interface MyProfile {
   is_founder?: boolean;
   role?: string | null;
   notification_tabs?: string[] | null;
+  account_title?: string | null;
+  last_active?: string | null;
 }
 
 export interface FeedProfile {

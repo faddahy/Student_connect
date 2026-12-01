@@ -1,9 +1,21 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isAllowedEmail, isSupabaseConfigured, SITE_URL } from "@/lib/config";
+
+async function siteOrigin() {
+  const headerList = await headers();
+  const origin = headerList.get("origin");
+  if (origin && /^https?:\/\//i.test(origin)) return origin.replace(/\/$/, "");
+  const host = headerList.get("x-forwarded-host") || headerList.get("host");
+  if (host) {
+    const proto = headerList.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+  return SITE_URL;
+}
 
 export type FormState = { error?: string; message?: string };
 
@@ -35,7 +47,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${SITE_URL}/auth/callback?next=/onboarding` },
+    options: { emailRedirectTo: `${await siteOrigin()}/auth/confirm?next=/onboarding` },
   });
   if (error) return { error: friendly(error.message) };
   return {
@@ -61,7 +73,7 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
   if (!isSupabaseConfigured()) return { message: "Demo mode does not send email. Open the feed to continue." };
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${SITE_URL}/auth/callback?next=/reset-password`,
+    redirectTo: `${await siteOrigin()}/auth/confirm?next=/reset-password`,
   });
   if (error) return { error: friendly(error.message) };
   return { message: "If that account exists, a reset link is on its way." };

@@ -1,11 +1,12 @@
 import { WhotBoard } from "@/components/games/WhotBoard";
 
 const RULES = [
-  "Shapes: circle, triangle, cross, square, star.",
-  "1 is Hold On and skips the next player.",
-  "2 is Pick 2. Another 2 stacks it.",
-  "14 is General Market. Everyone else draws one.",
-  "Whot is wild. Call the shape the next player must follow.",
+  "Nigerian pack: circle and triangle have 12 cards, cross and square have 9, star has 7, plus five Whot cards. Not every number is in every shape.",
+  "1 Hold On: you play again. 8 Suspension: the next player misses a turn.",
+  "2 is Pick Two and 5 is Pick Three. In Nigerian play the next player can defend with the same card, and the draw stacks.",
+  "14 General Market: everyone else draws one, then you play again.",
+  "Whot (20) calls the next shape. Say last card when you have one left, or you pick two.",
+  "Styles: Nigerian, No defence (pick cards cannot be stacked), and Plain market (match only).",
 ];
 
 export const metadata = { title: "Whot" };

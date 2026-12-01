@@ -24,16 +24,7 @@ type ProfileRow = {
   photos: string[] | null;
   blue_tick: boolean | null;
   is_founder: boolean | null;
-};
-
-const EMPTY_AUTHOR: LiveAuthor = {
-  id: "",
-  username: "member",
-  displayName: "Member",
-  bio: "",
-  photo: null,
-  blueTick: false,
-  founder: false,
+  account_title?: string | null;
 };
 
 export function publicObjectUrl(bucket: string, path: string | null | undefined): string | null {
@@ -44,16 +35,52 @@ export function publicObjectUrl(bucket: string, path: string | null | undefined)
 }
 
 function authorFrom(row: ProfileRow | undefined, id: string): LiveAuthor {
-  if (!row) return { ...EMPTY_AUTHOR, id };
+  const username = row?.username?.trim() || "";
+  if (!row || !username || username.toLowerCase() === "member") {
+    return {
+      id,
+      username: "",
+      displayName: "Unavailable",
+      bio: "",
+      photo: null,
+      blueTick: false,
+      founder: false,
+      title: null,
+    };
+  }
   return {
     id: row.id,
-    username: row.username || "member",
-    displayName: row.display_name || row.username || "Member",
+    username,
+    displayName: row.display_name?.trim() || username,
     bio: row.bio || "",
     photo: publicObjectUrl("photos", row.photos?.[0]),
     blueTick: Boolean(row.blue_tick),
     founder: Boolean(row.is_founder),
+    title: row.account_title ?? null,
   };
+}
+
+function listedAuthor(row: ProfileRow | undefined, id: string): LiveAuthor | null {
+  const author = authorFrom(row, id);
+  return author.username ? author : null;
+}
+
+async function peopleByIds(supabase: DB, ids: string[]): Promise<Map<string, ProfileRow>> {
+  const unique = [...new Set(ids)].filter(Boolean);
+  if (!unique.length) return new Map();
+  const scoped = await supabase.rpc("profiles_for", { ids: unique });
+  if (!scoped.error && scoped.data) {
+    const map = new Map<string, ProfileRow>();
+    for (const row of scoped.data as ProfileRow[]) map.set(row.id, row);
+    return map;
+  }
+  const all = await profileMap(supabase);
+  const map = new Map<string, ProfileRow>();
+  for (const id of unique) {
+    const row = all.get(id);
+    if (row) map.set(id, row);
+  }
+  return map;
 }
 
 async function profileMap(supabase: DB): Promise<Map<string, ProfileRow>> {
@@ -74,10 +101,41 @@ type PostRow = {
   created_at: string;
 };
 
-async function hydratePosts(supabase: DB, rows: PostRow[], viewerId: string, people: Map<string, ProfileRow>): Promise<LivePost[]> {
+async function hydratePosts(supabase: DB, rows: PostRow[], viewerId: string, people?: Map<string, ProfileRow>): Promise<LivePost[]> {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
+  const known = people ?? await peopleByIds(supabase, rows.map((row) => row.author_id));
   const groupIds = [...new Set(rows.map((row) => row.group_id).filter(Boolean))] as string[];
+  const activity = await supabase.rpc("post_activity", { ids });
+  if (!activity.error && activity.data) {
+    const stats = new Map((activity.data as Array<{ post_id: string; likes: number; dislikes: number; comments: number; views: number; shares: number; liked: boolean; disliked: boolean; bookmarked: boolean }>).map((row) => [row.post_id, row]));
+    const groups = groupIds.length
+      ? await supabase.from("groups").select("id, slug, name").in("id", groupIds)
+      : { data: [] as { id: string; slug: string; name: string }[] };
+    const groupById = new Map((groups.data ?? []).map((group) => [group.id, group]));
+    return rows.map((row) => {
+      const group = row.group_id ? groupById.get(row.group_id) : undefined;
+      const stat = stats.get(row.id);
+      return {
+        id: row.id,
+        kind: row.kind,
+        body: row.body,
+        createdAt: row.created_at,
+        author: authorFrom(known.get(row.author_id), row.author_id),
+        originalId: row.original_post_id,
+        groupSlug: group?.slug ?? null,
+        groupName: group?.name ?? null,
+        likes: stat?.likes ?? 0,
+        dislikes: stat?.dislikes ?? 0,
+        liked: Boolean(stat?.liked),
+        disliked: Boolean(stat?.disliked),
+        comments: stat?.comments ?? 0,
+        views: stat?.views ?? 0,
+        shares: stat?.shares ?? 0,
+        bookmarked: Boolean(stat?.bookmarked),
+      };
+    });
+  }
   const [likes, dislikes, comments, views, shares, bookmarks, groups] = await Promise.all([
     supabase.from("post_likes").select("post_id, user_id").in("post_id", ids),
     supabase.from("post_dislikes").select("post_id, user_id").in("post_id", ids),
@@ -111,7 +169,7 @@ async function hydratePosts(supabase: DB, rows: PostRow[], viewerId: string, peo
       kind: row.kind,
       body: row.body,
       createdAt: row.created_at,
-      author: authorFrom(people.get(row.author_id), row.author_id),
+      author: authorFrom(known.get(row.author_id), row.author_id),
       originalId: row.original_post_id,
       groupSlug: group?.slug ?? null,
       groupName: group?.name ?? null,
@@ -129,7 +187,6 @@ async function hydratePosts(supabase: DB, rows: PostRow[], viewerId: string, peo
 
 export async function loadFeed(supabase: DB, viewerId: string): Promise<{ posts: LivePost[]; ads: LiveAd[]; warning?: string }> {
   try {
-    const people = await profileMap(supabase);
     const { data, error } = await supabase
       .from("posts")
       .select("id, author_id, kind, body, original_post_id, group_id, created_at")
@@ -137,7 +194,8 @@ export async function loadFeed(supabase: DB, viewerId: string): Promise<{ posts:
       .order("created_at", { ascending: false })
       .limit(40);
     if (error) return { posts: [], ads: [], warning: error.message };
-    const posts = await hydratePosts(supabase, (data ?? []) as PostRow[], viewerId, people);
+    const rows = (data ?? []) as PostRow[];
+    const posts = await hydratePosts(supabase, rows, viewerId);
     const ads = await loadAds(supabase, viewerId);
     return { posts, ads };
   } catch (error) {
@@ -237,8 +295,14 @@ export async function loadProfileBundle(supabase: DB, username: string, viewerId
     supabase.from("post_comments").select("id, post_id, body, created_at").eq("author_id", person.id).order("created_at", { ascending: false }).limit(20),
     supabase.from("post_likes").select("post_id").eq("user_id", person.id).limit(20),
   ]);
-  const followers = (followerRows ?? []).map((row) => authorFrom(people.get(row.follower_id as string), row.follower_id as string));
-  const following = (followingRows ?? []).map((row) => authorFrom(people.get(row.following_id as string), row.following_id as string));
+  const followers = (followerRows ?? []).flatMap((row) => {
+    const author = listedAuthor(people.get(row.follower_id as string), row.follower_id as string);
+    return author ? [author] : [];
+  });
+  const following = (followingRows ?? []).flatMap((row) => {
+    const author = listedAuthor(people.get(row.following_id as string), row.following_id as string);
+    return author ? [author] : [];
+  });
   const posts = await hydratePosts(supabase, (postRows ?? []) as PostRow[], viewerId, people);
   const likedIds = (likeRows ?? []).map((row) => row.post_id as string);
   let liked: LivePost[] = [];
@@ -290,7 +354,10 @@ export async function loadGroup(supabase: DB, slug: string, viewerId: string) {
       about: (group.about as string | null) ?? null,
       memberCount: memberRows?.length ?? 0,
     } satisfies LiveGroup,
-    members: (memberRows ?? []).map((row) => authorFrom(people.get(row.user_id as string), row.user_id as string)),
+    members: (memberRows ?? []).flatMap((row) => {
+      const author = listedAuthor(people.get(row.user_id as string), row.user_id as string);
+      return author ? [author] : [];
+    }),
     posts: await hydratePosts(supabase, (postRows ?? []) as PostRow[], viewerId, people),
     joined: (memberRows ?? []).some((row) => row.user_id === viewerId),
   };
@@ -304,7 +371,10 @@ export async function searchDirectory(supabase: DB, query: string, viewerId: str
   const matchedPeople = [...people.values()]
     .filter((row) => (row.username || "").toLowerCase().includes(term.toLowerCase()) || (row.display_name || "").toLowerCase().includes(term.toLowerCase()))
     .slice(0, 20)
-    .map((row) => authorFrom(row, row.id));
+    .flatMap((row) => {
+      const author = listedAuthor(row, row.id);
+      return author ? [author] : [];
+    });
   const [{ data: postRows }, { data: commentRows }, { data: groupRows }] = await Promise.all([
     supabase.from("posts").select("id, author_id, kind, body, original_post_id, group_id, created_at").ilike("body", pattern).order("created_at", { ascending: false }).limit(20),
     supabase.from("post_comments").select("id, post_id, parent_id, author_id, body, created_at").ilike("body", pattern).order("created_at", { ascending: false }).limit(20),
@@ -399,9 +469,19 @@ export async function loadListings(supabase: DB): Promise<LiveListing[]> {
 
 export async function loadFundraisers(supabase: DB, viewerId: string, staff: boolean): Promise<LiveFundraiser[]> {
   const people = await profileMap(supabase);
-  let query = supabase.from("fundraisers").select("id, owner_id, title, plan, target_ngn, funded_ngn, status, reference_code, created_at").order("created_at", { ascending: false });
+  const columns = "id, owner_id, title, plan, target_ngn, funded_ngn, status, reference_code, images, created_at";
+  const plain = "id, owner_id, title, plan, target_ngn, funded_ngn, status, reference_code, created_at";
+  let query = supabase.from("fundraisers").select(columns).order("created_at", { ascending: false });
   if (!staff) query = query.in("status", ["approved", "completed"]);
-  const { data } = await query;
+  const first = await query;
+  let data = first.data;
+  const error = first.error;
+  if (error) {
+    let again = supabase.from("fundraisers").select(plain).order("created_at", { ascending: false });
+    if (!staff) again = again.in("status", ["approved", "completed"]);
+    const fallback = await again;
+    data = (fallback.data ?? []).map((row) => ({ ...row, images: [] as string[] }));
+  }
   const ids = (data ?? []).map((row) => row.id as string);
   const { data: needs } = ids.length
     ? await supabase.from("fundraiser_needs").select("id, fundraiser_id, label, quantity, estimated_ngn, sort_order").in("fundraiser_id", ids)
@@ -426,6 +506,7 @@ export async function loadFundraisers(supabase: DB, viewerId: string, staff: boo
           quantity: need.quantity,
           estimatedNgn: need.estimated_ngn === null ? null : Number(need.estimated_ngn),
         })),
+      images: ((row.images as string[] | undefined) ?? []).map((path) => publicObjectUrl("fundraiser-images", path) || path),
       createdAt: row.created_at as string,
     }));
 }

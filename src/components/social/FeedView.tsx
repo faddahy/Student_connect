@@ -161,7 +161,7 @@ export function FeedView({
         body={items.find((item) => item.id === shareId)?.body || ""}
         url={shareId ? `${typeof window === "undefined" ? "" : window.location.origin}/post/${shareId}` : ""}
         displayName={personByUsername(items.find((item) => item.id === shareId)?.author || "")?.displayName || "Member"}
-        username={items.find((item) => item.id === shareId)?.author || "member"}
+        username={items.find((item) => item.id === shareId)?.author || ""}
         founder={(items.find((item) => item.id === shareId)?.author || "") === FOUNDER_USERNAME}
         blueTick={Boolean(personByUsername(items.find((item) => item.id === shareId)?.author || "")?.blueTick)}
         onClose={() => setShareId(null)}

@@ -1,7 +1,9 @@
-import { DatingDeck } from "@/components/social/DatingDeck";
+import nextDynamic from "next/dynamic";
 import { DatingSection } from "@/components/social/DatingSection";
 import { DiscoverDeck } from "./DiscoverDeck";
-import { SecretRoom } from "@/components/secret/SecretRoom";
+
+const DatingDeck = nextDynamic(() => import("@/components/social/DatingDeck").then((mod) => mod.DatingDeck));
+const SecretRoom = nextDynamic(() => import("@/components/secret/SecretRoom").then((mod) => mod.SecretRoom));
 import { AgeBlocked } from "@/components/AgeBlocked";
 import { PEOPLE, isBlocked } from "@/lib/demo/data";
 import { isAdult } from "@/lib/age";

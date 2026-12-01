@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/config";
 import { naira } from "@/lib/format";
 import { SPONSORSHIP_TERMS } from "@/lib/fundraiser-copy";
 import type { LiveFundraiser } from "@/lib/social/types";
@@ -62,6 +64,14 @@ function FundraiserCard({ item }: { item: LiveFundraiser }) {
     <article className="card">
       <p className="text-xs font-semibold uppercase tracking-wider text-ink/40">@{item.owner.username}</p>
       <h2 className="mt-1 text-lg font-bold">{item.title}</h2>
+      {item.images && item.images.length > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {item.images.slice(0, 4).map((src) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={src} src={src} alt="" loading="lazy" decoding="async" className="aspect-video w-full rounded-2xl object-cover" />
+          ))}
+        </div>
+      )}
       <p className="mt-2 line-clamp-3 text-sm text-ink/70">{item.plan}</p>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
         <div className="h-full bg-amber-300" style={{ width: `${progress}%` }} />
@@ -78,7 +88,36 @@ export function FundraiserForm() {
   const [plan, setPlan] = useState("");
   const [target, setTarget] = useState("");
   const [needs, setNeeds] = useState("");
+  const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState<string>();
+
+  async function onImages(files: FileList | null) {
+    if (!files?.length) return;
+    const room = 4 - images.length;
+    const added: string[] = [];
+    for (const file of Array.from(files).slice(0, room)) {
+      if (!file.type.startsWith("image/")) continue;
+      const compressed = await imageCompression(file, { maxSizeMB: 0.4, maxWidthOrHeight: 1280, useWebWorker: true, fileType: "image/webp" });
+      if (!isSupabaseConfigured()) {
+        added.push(URL.createObjectURL(compressed));
+        continue;
+      }
+      const supabase = createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) {
+        setError("Sign in again before uploading.");
+        return;
+      }
+      const path = `${userData.user.id}/${crypto.randomUUID()}.webp`;
+      const { error: uploadError } = await supabase.storage.from("fundraiser-images").upload(path, compressed, { contentType: "image/webp", cacheControl: "31536000" });
+      if (uploadError) {
+        setError(uploadError.message);
+        return;
+      }
+      added.push(path);
+    }
+    setImages((current) => [...current, ...added].slice(0, 4));
+  }
 
   return (
     <main className="px-4">
@@ -89,7 +128,11 @@ export function FundraiserForm() {
         className="mt-4 space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void createFundraiser({ title, plan, target, needs }).then((result) => {
+          if (images.length < 1 || images.length > 4) {
+            setError("Add 1 to 4 images.");
+            return;
+          }
+          void createFundraiser({ title, plan, target, needs, images }).then((result) => {
             if ("error" in result && result.error) setError(result.error);
             else router.push("/fundraiser");
           });
@@ -101,6 +144,9 @@ export function FundraiserForm() {
         <textarea id="plan" className="input min-h-32" value={plan} onChange={(event) => setPlan(event.target.value)} required />
         <label className="label" htmlFor="target">Funding target (NGN)</label>
         <input id="target" className="input" inputMode="decimal" value={target} onChange={(event) => setTarget(event.target.value)} required />
+        <label className="label" htmlFor="images">Images ({images.length}/4)</label>
+        <input id="images" className="input" type="file" accept="image/*" multiple onChange={(event) => void onImages(event.target.files)} />
+        <p className="text-xs text-ink/45">1 to 4 pictures. They are compressed before upload.</p>
         <label className="label" htmlFor="needs">Tools, equipment, shop, and other needs</label>
         <textarea id="needs" className="input min-h-28" value={needs} onChange={(event) => setNeeds(event.target.value)} placeholder={"One item per line\nSewing machine\nShop rent for 3 months"} required />
         {error && <p className="text-sm text-rose-300">{error}</p>}

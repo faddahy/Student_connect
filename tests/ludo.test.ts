@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMove,
+  chooseHouse,
   createLudo,
   legalMoves,
   playRoll,
@@ -10,6 +11,7 @@ import {
 
 function burn(state: LudoState, dice: readonly [number, number]): LudoState {
   let next = playRoll(state, dice);
+  if (next.activeSeat === null && next.dice.length > 0) next = chooseHouse(next, 0);
   let guard = 0;
   while (next.dice.length > 0 && next.winner === null && guard < 8) {
     const move = legalMoves(next)[0];
@@ -38,7 +40,9 @@ describe("classic naija ludo", () => {
   it("brings one token out only when a single die is 6, then spends the other die", () => {
     let next = playRoll(createLudo("pass"), [6, 3]);
     expect(next.turn).toBe(0);
+    expect(next.activeSeat).toBeNull();
     expect(next.dice).toEqual([6, 3]);
+    next = chooseHouse(next, 0);
     next = applyMove(next, 0, 0);
     expect(next.tokens[0][0]).toBe(0);
     expect(next.dice).toEqual([3]);
@@ -70,10 +74,26 @@ describe("classic naija ludo", () => {
     expect(state.tokens.every((row) => row.length === 4)).toBe(true);
   });
 
+  it("spends one 2-player roll on the house that was chosen, then the other player rolls", () => {
+    let next = playRoll(createLudo("pass", 2), [6, 1]);
+    expect(next.turn).toBe(0);
+    expect(next.activeSeat).toBeNull();
+    next = chooseHouse(next, 2);
+    expect(next.activeSeat).toBe(2);
+    next = applyMove(next, 0, 0);
+    next = applyMove(next, 0, 0);
+    expect(next.tokens[2][0]).toBe(1);
+    expect(next.tokens[0].every((pos) => pos === -1)).toBe(true);
+    expect(next.turn).toBe(1);
+    expect(next.dice).toEqual([]);
+    expect(next.activeSeat).toBeNull();
+  });
+
   it("sends a captured token home and takes the capturing seed straight home", () => {
     const state = createLudo("pass", 2);
     state.tokens[0][0] = 49;
     state.tokens[1][0] = 37;
+    state.activeSeat = 0;
     state.dice = [1];
     const next = applyMove(state, 0, 0);
     expect(next.tokens[0][0]).toBe(56);
@@ -84,6 +104,7 @@ describe("classic naija ludo", () => {
     const state = createLudo("pass", 2);
     state.tokens[0][0] = 49;
     state.tokens[2][0] = 24;
+    state.activeSeat = 0;
     state.dice = [1];
     const next = applyMove(state, 0, 0);
     expect(next.tokens[2][0]).toBe(24);
@@ -94,6 +115,7 @@ describe("classic naija ludo", () => {
     const safe = createLudo("pass", 2);
     safe.tokens[0][0] = 50;
     safe.tokens[1][0] = 24;
+    safe.activeSeat = 0;
     safe.dice = [1];
     const entered = applyMove(safe, 0, 0);
     expect(entered.tokens[0][0]).toBe(51);
@@ -101,6 +123,7 @@ describe("classic naija ludo", () => {
 
     const finish = createLudo("pass", 2);
     finish.tokens[0][0] = 54;
+    finish.activeSeat = 0;
     finish.dice = [3, 2];
     const moves = legalMoves(finish);
     expect(moves.map((move) => move.dieIndex)).toEqual([1]);
