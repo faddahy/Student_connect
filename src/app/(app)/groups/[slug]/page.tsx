@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GROUPS, POSTS, isBlocked, personByUsername } from "@/lib/demo/data";
+import { GROUPS } from "@/lib/demo/data";
 import { FounderBadge } from "@/components/social/FounderBadge";
 import { isSupabaseConfigured } from "@/lib/config";
 import { requireUser } from "@/lib/session";
@@ -42,26 +42,12 @@ export default async function GroupPage({ params }: { params: Promise<{ slug: st
 
   const group = GROUPS.find((item) => item.slug === slug);
   if (!group) notFound();
-  const viewer = session.persona?.username ?? "ada";
-  const posts = POSTS.filter((post) => post.groupSlug === slug);
   return (
     <main className="px-4">
       <h1 className="text-2xl font-extrabold">{group.name}</h1>
       <p className="mt-1 text-sm text-ink/60">{group.about}</p>
       <p className="mt-2 text-xs text-ink/40">{group.members.map((name) => `@${name}`).join(" · ")}</p>
-      <div className="mt-4 space-y-3">
-        {posts.map((post) => {
-          const author = personByUsername(post.author);
-          const blocked = isBlocked(viewer, post.author);
-          return (
-            <article key={post.id} className="card">
-              {blocked && <p className="mb-2 text-xs text-amber-100">Blocked profile. This public group post is still visible, and DMs stay closed.</p>}
-              <p className="flex items-center gap-2 text-sm font-bold">@{author?.username} {author?.username === "yagyok" && <FounderBadge />}</p>
-              <p className="mt-2 text-sm leading-relaxed">{post.body}</p>
-            </article>
-          );
-        })}
-      </div>
+      <p className="mt-4 text-sm text-ink/50">No posts in this group yet.</p>
       <Link href="/feed" className="btn-ghost mt-4">Back to feed</Link>
     </main>
   );

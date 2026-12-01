@@ -5,9 +5,14 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/about", label: "About Luckey" },
+  { href: "/care", label: "Customer Care" },
+  { href: "/partnership", label: "Partnership" },
+  { href: "/discover", label: "Dating" },
+  { href: "/games", label: "Games" },
   { href: "/marketplace", label: "Marketplace" },
   { href: "/wallet", label: "Wallet" },
   { href: "/fundraiser", label: "Fundraiser Zone" },
+  { href: "/notifications", label: "Notifications" },
   { href: "/saved", label: "Saved posts" },
   { href: "/guidelines", label: "Community Guidelines" },
   { href: "/privacy", label: "Privacy" },

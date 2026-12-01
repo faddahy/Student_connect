@@ -1,18 +1,24 @@
-"use client";
-import { useActionState } from "react";
-import { updatePassword, type FormState } from "../actions";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/config";
 import { AuthShell } from "@/components/AuthShell";
-import { FormStatus } from "@/components/FormStatus";
+import { ResetForm } from "./ResetForm";
 
-export default function ResetPage() {
-  const [state, action, pending] = useActionState<FormState, FormData>(updatePassword, {});
-  return (
-    <AuthShell title="Choose a new password">
-      <form action={action} className="space-y-4">
-        <input name="password" type="password" minLength={8} required className="input" placeholder="New password" autoComplete="new-password" />
-        <FormStatus error={state.error} />
-        <button className="btn-primary w-full" disabled={pending}>Save password</button>
-      </form>
-    </AuthShell>
-  );
+export const metadata = { title: "New password" };
+export const dynamic = "force-dynamic";
+
+export default async function ResetPage() {
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return (
+        <AuthShell title="Reset link still waiting" subtitle="The password is not changed until you press Continue on the link.">
+          <p className="text-sm text-ink/70">Open the reset email and press Continue. If it says the link expired, request a new one and press Continue before anything else opens it.</p>
+          <Link href="/forgot-password" className="btn-primary mt-4 w-full">Request a new link</Link>
+        </AuthShell>
+      );
+    }
+  }
+  return <ResetForm />;
 }

@@ -10,8 +10,10 @@ import {
   stepAi,
   topCard,
   drawForCurrent,
+  WHOT_STYLES,
   type WhotCard,
   type WhotState,
+  type WhotStyle,
   type WhotSuit,
 } from "@/lib/games/whot";
 import { StakeBar } from "@/components/games/StakeBar";
@@ -31,8 +33,10 @@ function mulberry32(seed: number) {
 
 export function WhotBoard() {
   const [mode, setMode] = useState<"ai" | "pass">("ai");
-  const [state, setState] = useState<WhotState>(() => createWhot("ai", mulberry32(20261126)));
+  const [style, setStyle] = useState<WhotStyle>("nigerian");
+  const [state, setState] = useState<WhotState>(() => createWhot("ai", mulberry32(20261126), "nigerian"));
   const [pendingWhot, setPendingWhot] = useState<string | null>(null);
+  const [callLast, setCallLast] = useState(true);
 
   useEffect(() => {
     if (state.mode !== "ai" || state.current !== 1 || state.winner !== null) return;
@@ -40,10 +44,12 @@ export function WhotBoard() {
     return () => window.clearTimeout(timer);
   }, [state]);
 
-  function restart(nextMode: "ai" | "pass") {
+  function restart(nextMode: "ai" | "pass", nextStyle: WhotStyle = style) {
     setMode(nextMode);
+    setStyle(nextStyle);
     setPendingWhot(null);
-    setState(createWhot(nextMode, mulberry32(nextMode === "ai" ? 20261126 : 7)));
+    setCallLast(true);
+    setState(createWhot(nextMode, mulberry32(nextMode === "ai" ? 20261126 : 7), nextStyle));
   }
 
   function onCard(card: WhotCard) {
@@ -52,7 +58,7 @@ export function WhotBoard() {
       setPendingWhot(card.id);
       return;
     }
-    setState((current) => playCard(current, 0, card.id));
+    setState((current) => playCard(current, 0, card.id, undefined, callLast));
   }
 
   const top = topCard(state);
@@ -64,8 +70,16 @@ export function WhotBoard() {
       <div className="mb-3 flex gap-2">
         <button type="button" className={`chip ${mode === "ai" ? "chip-on" : ""}`} onClick={() => restart("ai")}>Vs AI</button>
         <button type="button" className={`chip ${mode === "pass" ? "chip-on" : ""}`} onClick={() => restart("pass")}>Pass and play</button>
-        <button type="button" className="chip" onClick={() => restart(mode)}>New deal</button>
+        <button type="button" className="chip" onClick={() => restart(mode, style)}>New deal</button>
       </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {WHOT_STYLES.map((item) => (
+          <button key={item.id} type="button" className={`chip ${style === item.id ? "chip-on" : ""}`} onClick={() => restart(mode, item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <p className="mb-3 text-xs text-ink/50">{WHOT_STYLES.find((item) => item.id === style)?.detail}</p>
       <p className="mb-3 text-sm text-ink/70">{state.message}</p>
       <div className="card mb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-ink/45">{state.names[1]} · {state.hands[1].length} cards</p>
@@ -75,9 +89,15 @@ export function WhotBoard() {
           ))}
         </div>
         <div className="mt-4 flex items-center justify-center">
-          <CardFace card={top} called={state.calledSuit} large />
+          <CardFace card={top} called={state.calledSuit} large style={state.style} />
         </div>
-        {state.pendingDraw > 0 && <p className="mt-2 text-center text-sm font-semibold text-amber-200">Pick {state.pendingDraw} unless you stack a 2</p>}
+        {(state.pendingTwos > 0 || state.pendingFives > 0) && (
+          <p className="mt-2 text-center text-sm font-semibold text-amber-200">
+            {state.pendingTwos > 0
+              ? `Pick ${state.pendingTwos * 2}${state.style === "nigerian" ? ", or defend with a 2" : ""}`
+              : `Pick ${state.pendingFives * 3}${state.style === "nigerian" ? ", or defend with a 5" : ""}`}
+          </p>
+        )}
       </div>
       {pendingWhot && (
         <div className="card mb-3">
@@ -89,7 +109,7 @@ export function WhotBoard() {
                 type="button"
                 className="chip"
                 onClick={() => {
-                  setState((current) => playCard(current, 0, pendingWhot, suit));
+                  setState((current) => playCard(current, 0, pendingWhot, suit, callLast));
                   setPendingWhot(null);
                 }}
               >
@@ -110,7 +130,7 @@ export function WhotBoard() {
               onClick={() => onCard(card)}
               className={`shrink-0 ${legal && state.current === 0 ? "" : "opacity-50"}`}
             >
-              <CardFace card={card} />
+              <CardFace card={card} style={state.style} />
             </button>
           );
         })}
@@ -121,15 +141,21 @@ export function WhotBoard() {
         disabled={state.current !== 0 || state.winner !== null}
         onClick={() => setState((current) => drawForCurrent(current))}
       >
-        {state.pendingDraw > 0 ? `Draw ${state.pendingDraw}` : "Draw one"}
+        {state.pendingTwos > 0 ? `Draw ${state.pendingTwos * 2}` : state.pendingFives > 0 ? `Draw ${state.pendingFives * 3}` : "Draw one"}
       </button>
+      {state.hands[0].length === 2 && state.current === 0 && (
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={callLast} onChange={(event) => setCallLast(event.target.checked)} />
+          Last card
+        </label>
+      )}
       {state.winner !== null && <p className="mt-3 text-center font-bold">{state.names[state.winner]} won this hand.</p>}
     </div>
   );
 }
 
-function CardFace({ card, called, large = false }: { card: WhotCard; called?: WhotSuit | null; large?: boolean }) {
-  const special = specialName(card);
+function CardFace({ card, called, large = false, style = "nigerian" }: { card: WhotCard; called?: WhotSuit | null; large?: boolean; style?: WhotStyle }) {
+  const special = specialName(card, style);
   return (
     <span className={`grid place-items-center rounded-xl bg-[#f8fafc] text-[#0b1220] shadow-md ${large ? "h-28 w-20" : "h-24 w-16"}`}>
       <SuitMark suit={card.suit === "whot" ? called ?? "star" : card.suit} whot={card.rank === "whot"} />

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ActionBar } from "@/components/social/ActionBar";
-import { FounderBadge } from "@/components/social/FounderBadge";
+import { AccountTitle, FounderBadge } from "@/components/social/FounderBadge";
+import { MentionBox } from "@/components/social/MentionBox";
 import { OverflowButton, PostOverflow, ShareChooser } from "@/components/social/PostTools";
 import { RepostSheet } from "@/components/social/RepostSheet";
 import { hoursAgoLabel } from "@/lib/format";
@@ -46,11 +47,27 @@ export function LiveFeed({
   const [reportId, setReportId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
   const [details, setDetails] = useState("");
-  const slots = useMemo(() => insertInlineAds(posts, 10, "post"), [posts]);
+  const [cachedPosts, setCachedPosts] = useState<LivePost[] | null>(null);
+  const visiblePosts = posts.length ? posts : cachedPosts ?? posts;
+  const slots = useMemo(() => insertInlineAds(visiblePosts, 10, "post"), [visiblePosts]);
+
+  useEffect(() => {
+    try {
+      if (posts.length) {
+        localStorage.setItem("luckey-last-feed", JSON.stringify(posts.slice(0, 20)));
+        return;
+      }
+      if (!warning) return;
+      const raw = localStorage.getItem("luckey-last-feed");
+      if (raw) setCachedPosts(JSON.parse(raw) as LivePost[]);
+    } catch {
+      // Private mode or a full disk. The page still renders what the server sent.
+    }
+  }, [posts, warning]);
 
   return (
     <main className="px-4">
-      {warning && <p className="mb-3 rounded-2xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{warning}</p>}
+      {warning && <p className="mb-3 rounded-2xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{warning}{!posts.length && cachedPosts?.length ? " Showing the last feed saved on this device." : ""}</p>}
       <div className="mb-4 flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">{savedOnly ? "Saved" : "Feed"}</h1>
@@ -74,14 +91,14 @@ export function LiveFeed({
           }}
         >
           <label className="label" htmlFor="composer">New post</label>
-          <textarea id="composer" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={500} rows={3} className="input min-h-24 resize-none" placeholder="Write something." />
+          <MentionBox id="composer" value={draft} onChange={setDraft} placeholder="Write something. Type @ to tag someone you follow." />
           <div className="mt-3 flex justify-end">
             <button className="btn-primary px-4 py-2 text-sm" disabled={!draft.trim()}>Post</button>
           </div>
         </form>
       )}
       {notice && <p className="mb-3 rounded-2xl bg-white/5 px-3 py-2 text-sm">{notice}</p>}
-      {posts.length === 0 && (
+      {visiblePosts.length === 0 && (
         <section className="card text-center">
           <h2 className="text-lg font-bold">{savedOnly ? "Nothing saved yet" : "No posts yet"}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink/60">
@@ -272,18 +289,19 @@ export function AuthorBlock({
 }) {
   return (
     <div className={`flex items-center gap-3 ${compact ? "" : "mb-3"}`}>
-      <Link href={`/u/${author.username}`}>
+      <Link href={author.username ? `/u/${author.username}` : "/feed"}>
         {author.photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={author.photo} alt="" className={compact ? "h-8 w-8 rounded-full object-cover" : "h-10 w-10 rounded-full object-cover"} />
+          <img src={author.photo} alt="" loading="lazy" decoding="async" className={compact ? "h-8 w-8 rounded-full object-cover" : "h-10 w-10 rounded-full object-cover"} />
         ) : (
           <span className={`grid place-items-center rounded-full bg-brand-500 font-bold ${compact ? "h-8 w-8 text-xs" : "h-10 w-10"}`}>{author.displayName.slice(0, 1)}</span>
         )}
       </Link>
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-1.5 font-bold">
-          <Link href={`/u/${author.username}`}>@{author.username}</Link>
+          {author.username ? <Link href={`/u/${author.username}`}>@{author.username}</Link> : <span>Unavailable</span>}
           {author.founder && <FounderBadge />}
+          <AccountTitle title={author.title} />
           {author.blueTick && <span className="text-sky-400" aria-label="Blue tick">●</span>}
           {kind === "contribute" && <span className="text-[10px] uppercase tracking-wider text-brand-200">Quote</span>}
         </p>

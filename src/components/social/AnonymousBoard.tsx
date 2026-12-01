@@ -105,6 +105,7 @@ export function AnonymousBoard({
       </section>
 
       <div className="mt-4 space-y-3">
+        {(group?.messages ?? []).length === 0 && <p className="text-sm text-ink/50">No notes yet.</p>}
         {(group?.messages ?? []).map((note, index) => {
           const visibility = anonymousVisibility(index, viewer.blueTick);
           if (visibility === "locked") {

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { isSupabaseConfigured } from "@/lib/config";
 import { isFounderAccount } from "@/lib/founder";
 import { isAdult } from "@/lib/age";
+import { validateTeasers } from "@/lib/teasers";
 import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NOTIFICATION_TABS, type NotificationTab } from "@/lib/social/types";
@@ -282,7 +283,7 @@ export async function createListing(input: { name: string; brand: string; descri
   return { ok: true as const };
 }
 
-export async function createFundraiser(input: { title: string; plan: string; target: string; needs: string }) {
+export async function createFundraiser(input: { title: string; plan: string; target: string; needs: string; images?: string[] }) {
   const session = await current();
   if ("error" in session) return session;
   const target = Number(input.target);
@@ -295,6 +296,8 @@ export async function createFundraiser(input: { title: string; plan: string; tar
   if (input.title.trim().length < 3) return { error: "Add a title." };
   if (input.plan.trim().length < 20) return { error: "Describe the business plan in a bit more detail." };
   if (!lines.length) return { error: "List the tools, equipment, shop, or other needs, one per line." };
+  const images = (input.images ?? []).filter(Boolean).slice(0, 4);
+  if ((input.images ?? []).length > 4) return { error: "Add 1 to 4 images." };
   const { data, error } = await session.supabase
     .from("fundraisers")
     .insert({
@@ -303,6 +306,7 @@ export async function createFundraiser(input: { title: string; plan: string; tar
       plan: input.plan.trim().slice(0, 4000),
       target_ngn: target,
       status: "pending",
+      images,
     })
     .select("id")
     .single();
@@ -378,6 +382,65 @@ export async function updateFinance(input: { bankName: string; accountName: stri
   }).eq("id", 1);
   if (error) return { error: error.message };
   refresh(["/fundraiser"]);
+  return { ok: true as const };
+}
+
+export async function saveCreatorTeasers(input: { images: string[]; videoPath: string | null; attested: boolean; videoSeconds: number | null }) {
+  const session = await current();
+  if ("error" in session) return session;
+  const adult = await assertAdultAction();
+  if (!adult.adult) return { error: "Transactional dating stays closed until you are 18." };
+  const check = validateTeasers({
+    images: input.images.length,
+    videos: input.videoPath ? 1 : 0,
+    attested: input.attested,
+    videoSeconds: input.videoSeconds,
+  });
+  if (!check.ok) return { error: check.error };
+  const { error } = await session.supabase.from("creator_teasers").upsert({
+    user_id: session.user.id,
+    images: input.images.slice(0, 4),
+    video_path: input.videoPath,
+    attested: true,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) return { error: error.message };
+  refresh(["/discover", "/secret"]);
+  return { ok: true as const };
+}
+
+export async function submitKyc(input: { audience: "nigerian" | "other"; selfiePath: string; documentPath: string }) {
+  const session = await current();
+  if ("error" in session) return session;
+  const { error } = await session.supabase.from("kyc_submissions").insert({
+    user_id: session.user.id,
+    audience: input.audience,
+    selfie_path: input.selfiePath,
+    document_path: input.documentPath,
+    status: "pending",
+  });
+  if (error) return { error: error.message };
+  await session.supabase.from("profiles").update({ kyc_status: "pending" }).eq("id", session.user.id);
+  refresh(["/kyc", "/admin"]);
+  return { ok: true as const };
+}
+
+export async function submitBankTransfer(input: { region: string; plan: string; amount: number; currency: string; reference: string; receiptPath: string }) {
+  const session = await current();
+  if ("error" in session) return session;
+  if (!input.reference.trim() || !input.receiptPath) return { error: "Add the transfer reference and the receipt." };
+  const { error } = await session.supabase.from("bank_transfers").insert({
+    user_id: session.user.id,
+    region: input.region,
+    plan: input.plan,
+    amount: input.amount,
+    currency: input.currency,
+    reference: input.reference.trim().slice(0, 80),
+    receipt_path: input.receiptPath,
+    status: "pending",
+  });
+  if (error) return { error: error.message };
+  refresh(["/verify", "/admin"]);
   return { ok: true as const };
 }
 

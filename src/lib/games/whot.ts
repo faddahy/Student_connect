@@ -1,23 +1,58 @@
 export type WhotSuit = "circle" | "triangle" | "cross" | "square" | "star";
 export type WhotCard = { id: string; suit: WhotSuit | "whot"; rank: number | "whot" };
+export type WhotStyle = "nigerian" | "no-defence" | "plain";
 
 export interface WhotState {
   hands: [WhotCard[], WhotCard[]];
   draw: WhotCard[];
   discard: WhotCard[];
   current: 0 | 1;
-  pendingDraw: number;
+  /** Stacked Pick Two count. Each one is two cards. */
+  pendingTwos: number;
+  /** Stacked Pick Three count. Each one is three cards. */
+  pendingFives: number;
   calledSuit: WhotSuit | null;
-  skipNext: boolean;
+  /** Same player plays again (Hold On, Suspension in a 2-player game, General Market). */
+  playAgain: boolean;
   winner: 0 | 1 | null;
   message: string;
   mode: "ai" | "pass";
   names: [string, string];
+  style: WhotStyle;
+  /** Set when the player called "last card" while going down to one card. */
+  calledLast: [boolean, boolean];
 }
 
 const SUITS: WhotSuit[] = ["circle", "triangle", "cross", "square", "star"];
 
-export function createWhot(mode: "ai" | "pass", rng: () => number = Math.random): WhotState {
+/** Nigerian 54-card pack. Not every number exists in every shape. Five Whot cards. */
+export const WHOT_RANKS: Record<WhotSuit, readonly number[]> = {
+  circle: [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14],
+  triangle: [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14],
+  cross: [1, 2, 3, 5, 7, 10, 11, 13, 14],
+  square: [1, 2, 3, 5, 7, 10, 11, 13, 14],
+  star: [1, 2, 3, 4, 5, 7, 8],
+};
+
+export const WHOT_STYLES: Array<{ id: WhotStyle; label: string; detail: string }> = [
+  {
+    id: "nigerian",
+    label: "Nigerian",
+    detail: "Hold On, Pick 2, Pick 3, Suspension, and General Market. A 2 or 5 can be defended with another 2 or 5.",
+  },
+  {
+    id: "no-defence",
+    label: "No defence",
+    detail: "Same specials, but Pick 2 and Pick 3 cannot be stacked. The next player draws.",
+  },
+  {
+    id: "plain",
+    label: "Plain market",
+    detail: "Match the shape or the number. Whot calls the next shape. No pick, hold, or market effects.",
+  },
+];
+
+export function createWhot(mode: "ai" | "pass", rng: () => number = Math.random, style: WhotStyle = "nigerian"): WhotState {
   const deck = shuffle(buildDeck(), rng);
   const hands: [WhotCard[], WhotCard[]] = [[], []];
   for (let i = 0; i < 6; i++) {
@@ -30,27 +65,18 @@ export function createWhot(mode: "ai" | "pass", rng: () => number = Math.random)
     draw: deck,
     discard: [start],
     current: 0,
-    pendingDraw: 0,
+    pendingTwos: 0,
+    pendingFives: 0,
     calledSuit: null,
-    skipNext: false,
+    playAgain: false,
     winner: null,
-    message: "Your turn. Match the shape or the number.",
+    message: style === "plain" ? "Your turn. Match the shape or the number." : "Your turn. Match the shape or the number. Call last card when you have one left.",
     mode,
     names: ["You", mode === "ai" ? "Whot AI" : "Player 2"],
+    style,
+    calledLast: [false, false],
   };
-  if (start.rank === "whot") {
-    state.calledSuit = "star";
-    state.message = "Opening Whot calls Star. Match Star or play another Whot.";
-  } else if (start.rank === 2) {
-    state.pendingDraw = 2;
-    state.message = "Opening Pick 2. Play a 2 to stack, or draw two.";
-  } else if (start.rank === 1) {
-    state.current = 1;
-    state.message = "Opening Hold On. Your first turn is skipped.";
-  } else if (start.rank === 14) {
-    drawInto(state, 0, 1);
-    state.message = "Opening General Market. You drew one card.";
-  }
+  applyOpening(state, start);
   return state;
 }
 
@@ -61,11 +87,12 @@ export function topCard(state: WhotState): WhotCard {
 export function legalCards(state: WhotState, player: 0 | 1): WhotCard[] {
   if (state.winner !== null || state.current !== player) return [];
   const hand = state.hands[player];
-  if (state.pendingDraw > 0) return hand.filter((card) => card.rank === 2);
+  if (state.pendingTwos > 0) return state.style === "nigerian" ? hand.filter((card) => card.rank === 2) : [];
+  if (state.pendingFives > 0) return state.style === "nigerian" ? hand.filter((card) => card.rank === 5) : [];
   return hand.filter((card) => matches(card, state));
 }
 
-export function playCard(state: WhotState, player: 0 | 1, cardId: string, call?: WhotSuit): WhotState {
+export function playCard(state: WhotState, player: 0 | 1, cardId: string, call?: WhotSuit, declareLast = false): WhotState {
   const next = clone(state);
   if (next.winner !== null) return next;
   if (next.current !== player) {
@@ -76,26 +103,33 @@ export function playCard(state: WhotState, player: 0 | 1, cardId: string, call?:
   const index = hand.findIndex((card) => card.id === cardId);
   if (index < 0) return next;
   const card = hand[index];
-  const allowed = legalCards(next, player).some((c) => c.id === card.id);
+  const allowed = legalCards(next, player).some((item) => item.id === card.id);
   if (!allowed) {
-    next.message = next.pendingDraw
-      ? `Play a 2 to stack, or pick ${next.pendingDraw}.`
-      : "That card does not match the shape or number.";
+    next.message = pendingHint(next);
     return next;
   }
   if (card.rank === "whot" && !call) {
     next.message = "Call a shape for the Whot card.";
     return next;
   }
+  const goingToOne = next.style !== "plain" && hand.length === 2;
   hand.splice(index, 1);
   next.discard.push(card);
   next.calledSuit = card.rank === "whot" ? call! : null;
   if (card.rank === "whot") next.message = `${next.names[player]} played Whot and called ${labelSuit(call!)}.`;
   else next.message = `${next.names[player]} played ${labelCard(card)}.`;
-  applySpecial(next, player, card, false);
-  if (hand.length === 0) {
+  if (goingToOne) {
+    next.calledLast[player] = declareLast;
+    if (!declareLast) {
+      drawInto(next, player, 2);
+      next.message += " Call last card — two cards picked.";
+    } else next.message += " Last card.";
+  }
+  applySpecial(next, player, card);
+  if (hand.length === 0 && next.pendingTwos === 0 && next.pendingFives === 0) {
     next.winner = player;
-    next.message = `${next.names[player]} won.`;
+    next.playAgain = false;
+    next.message = `${next.names[player]} won. Check up.`;
     return next;
   }
   advance(next);
@@ -106,30 +140,33 @@ export function drawForCurrent(state: WhotState): WhotState {
   const next = clone(state);
   if (next.winner !== null) return next;
   const player = next.current;
-  if (legalCards(next, player).length > 0 && next.pendingDraw === 0) {
+  if (legalCards(next, player).length > 0 && next.pendingTwos === 0 && next.pendingFives === 0) {
     next.message = "You still have a card you can play.";
     return next;
   }
-  const count = next.pendingDraw > 0 ? next.pendingDraw : 1;
+  let count = 1;
+  if (next.pendingTwos > 0) count = next.pendingTwos * 2;
+  else if (next.pendingFives > 0) count = next.pendingFives * 3;
   drawInto(next, player, count);
-  next.pendingDraw = 0;
+  next.pendingTwos = 0;
+  next.pendingFives = 0;
+  next.playAgain = false;
   next.message = `${next.names[player]} picked ${count}.`;
   advance(next);
   return next;
 }
 
-/** Apply the AI move when it is player 1 in AI mode. Returns the same state if it is not the AI's turn. */
 export function stepAi(state: WhotState): WhotState {
   if (state.mode !== "ai" || state.current !== 1 || state.winner !== null) return state;
   const legal = legalCards(state, 1);
-  if (state.pendingDraw > 0 && legal.length === 0) return drawForCurrent(state);
+  if ((state.pendingTwos > 0 || state.pendingFives > 0) && legal.length === 0) return drawForCurrent(state);
   if (legal.length === 0) return drawForCurrent(state);
   const whot = legal.find((card) => card.rank === "whot");
   const plain = legal.find((card) => card.rank !== "whot");
   const chosen = plain ?? whot!;
-  let call: WhotSuit | undefined;
-  if (chosen.rank === "whot") call = bestSuit(state.hands[1]);
-  return playCard(state, 1, chosen.id, call);
+  const call = chosen.rank === "whot" ? bestSuit(state.hands[1]) : undefined;
+  const declareLast = state.hands[1].length === 2;
+  return playCard(state, 1, chosen.id, call, declareLast);
 }
 
 export function labelCard(card: WhotCard): string {
@@ -141,48 +178,107 @@ export function labelSuit(suit: WhotSuit): string {
   return suit.charAt(0).toUpperCase() + suit.slice(1);
 }
 
-export function specialName(card: WhotCard): string | null {
+export function specialName(card: WhotCard, style: WhotStyle = "nigerian"): string | null {
+  if (style === "plain") return card.rank === "whot" ? "Whot" : null;
   if (card.rank === 1) return "Hold On";
   if (card.rank === 2) return "Pick 2";
+  if (card.rank === 5) return "Pick 3";
+  if (card.rank === 8) return "Suspension";
   if (card.rank === 14) return "General Market";
   if (card.rank === "whot") return "Whot";
   return null;
 }
 
+export function buildDeck(): WhotCard[] {
+  const cards: WhotCard[] = [];
+  for (const suit of SUITS) {
+    for (const rank of WHOT_RANKS[suit]) cards.push({ id: `${suit}-${rank}`, suit, rank });
+  }
+  for (let i = 1; i <= 5; i++) cards.push({ id: `whot-${i}`, suit: "whot", rank: "whot" });
+  return cards;
+}
+
+function applyOpening(state: WhotState, start: WhotCard) {
+  if (start.rank === "whot") {
+    state.calledSuit = "star";
+    state.message = "Opening Whot calls Star. Match Star or play another Whot.";
+    return;
+  }
+  if (state.style === "plain") return;
+  if (start.rank === 2) {
+    state.pendingTwos = 1;
+    state.message = state.style === "nigerian" ? "Opening Pick 2. Play a 2 to defend, or draw two." : "Opening Pick 2. Draw two.";
+  } else if (start.rank === 5) {
+    state.pendingFives = 1;
+    state.message = state.style === "nigerian" ? "Opening Pick 3. Play a 5 to defend, or draw three." : "Opening Pick 3. Draw three.";
+  } else if (start.rank === 1 || start.rank === 8) {
+    state.current = 1;
+    state.message = start.rank === 1 ? "Opening Hold On. Your first turn is held." : "Opening Suspension. Your first turn is skipped.";
+  } else if (start.rank === 14) {
+    drawInto(state, 0, 1);
+    state.message = "Opening General Market. You drew one card.";
+  }
+}
+
 function matches(card: WhotCard, state: WhotState): boolean {
   if (card.rank === "whot") return true;
   const top = topCard(state);
-  if (top.rank === "whot") return card.suit === state.calledSuit;
+  if (top.rank === "whot" || state.calledSuit) return card.suit === state.calledSuit;
   return card.suit === top.suit || card.rank === top.rank;
 }
 
-function applySpecial(state: WhotState, player: 0 | 1, card: WhotCard, opening: boolean) {
+function applySpecial(state: WhotState, player: 0 | 1, card: WhotCard) {
+  if (state.style === "plain" || card.rank === "whot") {
+    state.playAgain = false;
+    return;
+  }
   const other = (player === 0 ? 1 : 0) as 0 | 1;
   if (card.rank === 1) {
-    state.skipNext = true;
-    if (!opening) state.message += " Hold On.";
-    else state.message = "Opening Hold On. Opponent is skipped — your turn.";
-  } else if (card.rank === 2) {
-    state.pendingDraw += 2;
-    if (!opening) state.message += ` Pick 2 (stack ${state.pendingDraw}).`;
-    else {
-      state.message = "Opening Pick 2. Draw two or stack a 2.";
-      state.current = 0;
-    }
+    state.playAgain = true;
+    state.message += " Hold On.";
+  } else if (card.rank === 8) {
+    state.playAgain = true;
+    state.message += " Suspension.";
   } else if (card.rank === 14) {
     drawInto(state, other, 1);
-    if (!opening) state.message += " General Market.";
-    else state.message = "Opening General Market. You drew one.";
+    state.playAgain = true;
+    state.message += " General Market.";
+  } else if (card.rank === 2) {
+    state.playAgain = false;
+    state.pendingFives = 0;
+    state.pendingTwos += 1;
+    state.message += state.style === "nigerian" ? ` Pick 2 (stack ${state.pendingTwos * 2}).` : " Pick 2.";
+  } else if (card.rank === 5) {
+    state.playAgain = false;
+    state.pendingTwos = 0;
+    state.pendingFives += 1;
+    state.message += state.style === "nigerian" ? ` Pick 3 (stack ${state.pendingFives * 3}).` : " Pick 3.";
+  } else {
+    state.playAgain = false;
   }
 }
 
 function advance(state: WhotState) {
-  if (state.skipNext) {
-    state.skipNext = false;
-    state.message += ` ${state.names[state.current === 0 ? 1 : 0]} is held.`;
+  if (state.playAgain) {
+    state.playAgain = false;
+    state.message += ` ${state.names[state.current]} plays again.`;
     return;
   }
   state.current = state.current === 0 ? 1 : 0;
+}
+
+function pendingHint(state: WhotState): string {
+  if (state.pendingTwos > 0) {
+    return state.style === "nigerian"
+      ? `Play a 2 to defend, or pick ${state.pendingTwos * 2}.`
+      : `Pick ${state.pendingTwos * 2}.`;
+  }
+  if (state.pendingFives > 0) {
+    return state.style === "nigerian"
+      ? `Play a 5 to defend, or pick ${state.pendingFives * 3}.`
+      : `Pick ${state.pendingFives * 3}.`;
+  }
+  return "That card does not match the shape or number.";
 }
 
 function drawInto(state: WhotState, player: 0 | 1, count: number) {
@@ -209,15 +305,6 @@ function bestSuit(hand: WhotCard[]): WhotSuit {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }
 
-function buildDeck(): WhotCard[] {
-  const cards: WhotCard[] = [];
-  for (const suit of SUITS) {
-    for (let rank = 1; rank <= 14; rank++) cards.push({ id: `${suit}-${rank}`, suit, rank });
-  }
-  for (let i = 1; i <= 5; i++) cards.push({ id: `whot-${i}`, suit: "whot", rank: "whot" });
-  return cards;
-}
-
 function shuffle<T>(list: T[], rng: () => number): T[] {
   const next = [...list];
   for (let i = next.length - 1; i > 0; i--) {
@@ -230,8 +317,9 @@ function shuffle<T>(list: T[], rng: () => number): T[] {
 function clone(state: WhotState): WhotState {
   return {
     ...state,
-    hands: [state.hands[0].map((c) => ({ ...c })), state.hands[1].map((c) => ({ ...c }))],
-    draw: state.draw.map((c) => ({ ...c })),
-    discard: state.discard.map((c) => ({ ...c })),
+    hands: [state.hands[0].map((card) => ({ ...card })), state.hands[1].map((card) => ({ ...card }))],
+    draw: state.draw.map((card) => ({ ...card })),
+    discard: state.discard.map((card) => ({ ...card })),
+    calledLast: [state.calledLast[0], state.calledLast[1]],
   };
 }

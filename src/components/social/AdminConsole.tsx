@@ -130,6 +130,7 @@ function AdPerformance() {
       <h2 className="text-lg font-bold">Ad performance</h2>
       <p className="mt-1 text-sm text-ink/55">Mimic advertiser accounts. Spend splits 50% creator / 20% viewer / 30% Luckey after eligibility.</p>
       <div className="mt-3 space-y-3">
+        {rows.length === 0 && <p className="text-sm text-ink/50">No ads yet. Founder ads appear here after they are published.</p>}
         {rows.map(({ ad, split, ctr }) => (
           <article key={ad.id} className="card">
             <div className="flex items-center gap-3">

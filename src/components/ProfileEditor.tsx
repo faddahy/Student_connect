@@ -9,6 +9,7 @@ import { ADULT_AGE, MIN_ACCOUNT_AGE, ageFromDob, dobLimit } from "@/lib/age";
 import { followFounder } from "@/app/actions/phase";
 import type { Gender, MyProfile } from "@/lib/types";
 import { FormStatus } from "@/components/FormStatus";
+import { normalizeUsername, usernameError } from "@/lib/username";
 
 const MAX_PHOTOS = 4;
 
@@ -17,6 +18,7 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [username, setUsername] = useState(profile.username && profile.username !== "member" ? profile.username : "");
   const [displayName, setDisplayName] = useState(profile.display_name ?? "");
   const [dob, setDob] = useState(profile.dob ?? "");
   const [gender, setGender] = useState<Gender | "">(profile.gender ?? "");
@@ -98,6 +100,8 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
     e.preventDefault();
     setError(undefined);
     setMessage(undefined);
+    const nameError = usernameError(username);
+    if (nameError) return setError(nameError);
     if (displayName.trim().length < 2) return setError("Enter your first name or nickname.");
     if (!dob) return setError("Enter your date of birth.");
     const age = ageFromDob(dob);
@@ -116,6 +120,7 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
     const { error: err } = await supabase
       .from("profiles")
       .update({
+        username: normalizeUsername(username),
         display_name: displayName.trim(),
         dob,
         gender,
@@ -168,6 +173,12 @@ export function ProfileEditor({ profile, mode }: { profile: MyProfile; mode: "on
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
         <p className="mt-2 text-xs text-ink/50">Use real photos of yourself. Photos are compressed before upload to save your data.</p>
       </section>
+
+      <div>
+        <label className="label" htmlFor="username">Username</label>
+        <input id="username" className="input" maxLength={20} value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} placeholder="yourname" autoCapitalize="none" required />
+        <p className="mt-1 text-xs text-ink/50">You cannot use Luckey until this is saved. People see this name, not “member”.</p>
+      </div>
 
       <div>
         <label className="label" htmlFor="name">Display name</label>

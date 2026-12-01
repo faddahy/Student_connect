@@ -3,9 +3,11 @@
 import { useState } from "react";
 import {
   applyMove,
+  chooseHouse,
   createLudo,
   DICE_COLORS,
   diceForToken,
+  housesOf,
   legalTokenIndexes,
   LUDO_COLORS,
   LUDO_HOME,
@@ -13,11 +15,11 @@ import {
   LUDO_TRACK,
   LUDO_YARD,
   humanToMove,
-  nameOf,
   playRoll,
   rollTwoDice,
   stepAi,
   tokenCell,
+  turnLabel,
   winnerLabel,
   type LudoState,
 } from "@/lib/games/ludo";
@@ -49,6 +51,11 @@ export function LudoBoard() {
   function move(tokenIndex: number, dieIndex: number) {
     setChoice(null);
     setState((current) => after(applyMove(current, tokenIndex, dieIndex)));
+  }
+
+  function spend(seat: number) {
+    setChoice(null);
+    setState((current) => chooseHouse(current, seat));
   }
 
   function onToken(index: number) {
@@ -107,6 +114,15 @@ export function LudoBoard() {
           ))}
         </div>
       </div>
+      {state.players === 2 && state.dice.length > 0 && state.activeSeat === null && humanToMove(state) && state.winner === null && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {housesOf(state).map((seat) => (
+            <button key={seat} type="button" className="btn-primary py-2 text-sm" onClick={() => spend(seat)}>
+              Spend on {LUDO_NAMES[state.seats[seat]]}
+            </button>
+          ))}
+        </div>
+      )}
       {choice && (
         <div className="mt-3 flex gap-2">
           {choice.dice.map((dieIndex) => (
@@ -117,13 +133,13 @@ export function LudoBoard() {
         </div>
       )}
       <button type="button" className="btn-primary mt-4 w-full" disabled={state.dice.length > 0 || state.winner !== null || !humanToMove(state)} onClick={roll}>
-        {state.winner !== null ? `${winnerLabel(state)} wins` : `Roll for ${nameOf(state)}`}
+        {state.winner !== null ? `${winnerLabel(state)} wins` : `Roll for ${turnLabel(state)}`}
       </button>
       <ul className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink/60">
-        <li>Two dice. Only a single 6 leaves home.</li>
-        <li>{players === 2 ? "You play Red and Yellow. Opponent plays Green and Blue." : "Each player has one colour."}</li>
+        <li>Two dice. Only a single 6 leaves home. The outer track has no safe squares.</li>
+        <li>{players === 2 ? "One roll, then choose Red or Yellow. You do not roll twice." : "Each player has one colour."}</li>
         <li>A capture sends them home and your seed counts out. Your own colours are safe from you.</li>
-        <li>Double 6 rolls again. Three in a row forfeits.</li>
+        <li>The home lane needs an exact number. Double 6 rolls again. Three in a row forfeits.</li>
       </ul>
     </div>
   );
@@ -170,7 +186,7 @@ function boardCells(state: LudoState, legal: Set<number>) {
       ensure(row, col).tokens.push({
         key: `${turn}-${index}`,
         color: LUDO_COLORS[seat],
-        legal: state.turn === turn && legal.has(index),
+        legal: state.activeSeat === turn && legal.has(index),
         index,
         name: LUDO_NAMES[seat],
       });

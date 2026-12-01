@@ -6,6 +6,7 @@ export type LiveAuthor = {
   photo: string | null;
   blueTick: boolean;
   founder: boolean;
+  title?: string | null;
 };
 
 export type LivePost = {
@@ -95,6 +96,7 @@ export type LiveFundraiser = {
   referenceCode: string;
   owner: LiveAuthor;
   needs: LiveNeed[];
+  images?: string[];
   createdAt: string;
 };
 

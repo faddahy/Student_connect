@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FounderBadge } from "@/components/social/FounderBadge";
+import { AccountTitle, FounderBadge } from "@/components/social/FounderBadge";
 import { setFollow } from "@/app/actions/phase";
 import type { LiveAuthor, LivePost } from "@/lib/social/types";
 import { submitComplaint } from "@/app/actions/social";
@@ -47,8 +47,9 @@ export function LiveProfile({
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-black">
             {person.displayName}
             {person.founder && <FounderBadge />}
+            <AccountTitle title={person.title} />
           </h1>
-          <p className="text-sm text-ink/70">@{person.username} {person.blueTick && <span className="text-sky-400">●</span>}</p>
+          <p className="text-sm text-ink/70">{person.username ? `@${person.username}` : "No username"} {person.blueTick && <span className="text-sky-400">●</span>}</p>
           <p className="mt-1 text-sm text-ink/75">{person.bio}</p>
         </div>
       </div>
@@ -78,8 +79,8 @@ export function LiveProfile({
             {people.map((item) => (
               <li key={item.id} className="flex items-center gap-3">
                 <Link href={`/u/${item.username}`} className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1 font-semibold">{item.displayName} {item.founder && <FounderBadge />}</p>
-                  <p className="text-xs text-ink/50">@{item.username}</p>
+                  <p className="flex items-center gap-1 font-semibold">{item.displayName} {item.founder && <FounderBadge />} <AccountTitle title={item.title} /></p>
+                  <p className="text-xs text-ink/50">{item.username ? `@${item.username}` : "No username"}</p>
                 </Link>
                 {item.id !== person.id && (
                   <button type="button" className="chip px-2 py-1 text-xs" onClick={() => void setFollow(item.id, true).then(() => router.refresh())}>Follow</button>

@@ -290,191 +290,11 @@ export const GROUPS = [
   },
 ];
 
-const comment = (
-  id: string,
-  author: string,
-  body: string,
-  extra?: Partial<Pick<DemoComment, "parentId" | "likes" | "dislikes">>,
-): DemoComment => ({ id, author, body, likes: [], dislikes: [], ...extra });
+/** No sample posts. Real people post. An empty list is the correct starting feed. */
+export const POSTS: DemoPost[] = [];
 
-export const POSTS: DemoPost[] = [
-  {
-    id: "p_dist_tunde",
-    author: "tunde",
-    kind: "distribute",
-    body: "",
-    originalId: "p_welcome",
-    likes: [],
-    comments: [],
-    shares: 0,
-    views: 120,
-    hoursAgo: 4,
-  },
-  {
-    id: "p_quote_chika",
-    author: "chika",
-    kind: "contribute",
-    body: "The part I keep coming back to: a repost should not become a second post. If I want my own sentence on it, I contribute. If I only want to pass it on, I distribute — and people talk to the original, not to me.",
-    originalId: "p_welcome",
-    likes: ["ada", "yagyok", "lena"],
-    comments: [
-      comment("q1", "ada", "This is the rule I wish every app wrote down.", { likes: ["chika", "yagyok", "lena"] }),
-      comment("q1r", "tunde", "That is the line I keep coming back to.", { parentId: "q1", likes: ["ada"] }),
-      comment("q2", "yagyok", "And a Contribute post cannot be quoted again. Go back to the original.", { likes: ["ada"] }),
-      comment("q3", "tunde", "So my distribute above is just a pointer. Got it.", { likes: ["chika", "ada"] }),
-      comment("q4", "lena", "Clearer than a quote-tweet, honestly.", { likes: ["nora"] }),
-      comment("q5", "kwame", "The read-only wrapper is the whole idea.", { dislikes: ["chika"] }),
-      comment("q6", "nora", "Comments still belong to the person who wrote the sentence.", { likes: ["tunde"], dislikes: ["chika"] }),
-      comment("q7", "zara", "Sharing the original, not the echo."),
-      comment("q8", "ada", "Unlike also closes the distribution channel. That part is easy to miss.", { likes: ["yagyok"] }),
-      comment("q9", "chika", "Yes. Interest has to be fresh after you unlike."),
-      comment("q10", "yagyok", "Hourly windows in WAT. Stay online and the channel rolls.", { likes: ["ada", "chika"] }),
-      comment("q11", "lena", "Leaving this here so the tenth reply can sit next to a comment ad."),
-    ],
-    shares: 2,
-    views: 410,
-    hoursAgo: 3,
-  },
-  {
-    id: "p_welcome",
-    author: "yagyok",
-    kind: "original",
-    body: "Luckey is text-first on purpose. The main feed will not host video, so we can stay on Vercel and Supabase free tiers. Verification, dating, games, and the Secret Zone live beside the feed — not inside it.",
-    likes: ["ada", "chika", "tunde", "lena"],
-    comments: [
-      comment("c1", "ada", "Text-only is the right constraint. The writing has to carry the post."),
-      comment("c2", "chika", "Following you by default felt cheeky. I stayed because the notes are good."),
-    ],
-    shares: 6,
-    views: 840,
-    hoursAgo: 5,
-  },
-  {
-    id: "p_ada",
-    author: "ada",
-    kind: "original",
-    body: "Small shipping note: blue tick is a manual bank transfer for now. Upload the receipt, wait for @yagyok to approve it, then the earning clock starts. Nigerians can pay ₦1,000 monthly or ₦3,000 to fast-track.",
-    likes: ["yagyok", "chika"],
-    comments: [comment("a1", "tunde", "The monthly path makes you stay three months. I needed to read that twice.")],
-    shares: 1,
-    views: 260,
-    hoursAgo: 3,
-  },
-  {
-    id: "p_group",
-    author: "nora",
-    kind: "original",
-    body: "Public group post. If you blocked me, you still see this inside Campus Builders. You cannot open my profile or DM me, and I cannot do those to you either.",
-    groupSlug: "campus-builders",
-    likes: ["tunde"],
-    comments: [comment("g1", "yagyok", "That block rule is intentional. Groups stay readable.")],
-    shares: 0,
-    views: 98,
-    hoursAgo: 2,
-  },
-  {
-    id: "p5",
-    author: "kwame",
-    kind: "original",
-    body: "From Accra: the African yearly plan is ₦10,000 and it already includes fast-track. Other paid features stay ₦1,000. I am on day 12 of the 30 active days.",
-    likes: ["ada"],
-    comments: [],
-    shares: 1,
-    views: 140,
-    hoursAgo: 2,
-  },
-  {
-    id: "p6",
-    author: "lena",
-    kind: "original",
-    body: "Foreign accounts pay $10 a year, deposit at least $10, and nothing on the menu is priced under $10 even when the home currency is softer. Withdrawals start at $50, and you cover the conversion fee.",
-    likes: ["yagyok"],
-    comments: [],
-    shares: 0,
-    views: 150,
-    hoursAgo: 2,
-  },
-  {
-    id: "p7",
-    author: "zara",
-    kind: "original",
-    body: "The Secret Zone is not in this feed. It is 18+, creator-subscribed, and it does not carry Google ads. If you are looking for that section, it has its own door.",
-    likes: ["ada", "chika"],
-    comments: [],
-    shares: 0,
-    views: 188,
-    hoursAgo: 1,
-  },
-  {
-    id: "p8",
-    author: "yagyok",
-    kind: "original",
-    body: "Whot and Ludo are the only games. Free tables are open. Paid tables run ₦100 to ₦1,000 in ₦100 steps: 1% to Luckey, then 30% of the net to the host and 70% to the winner.",
-    likes: ["tunde", "kwame", "ada"],
-    comments: [],
-    shares: 3,
-    views: 300,
-    hoursAgo: 1,
-  },
-  {
-    id: "p9",
-    author: "ada",
-    kind: "original",
-    body: "Dating sits behind the blue tick. The ₦100 fee is a 48-hour hold on earnings. Nothing is deducted until both people confirm, and the hold drops if you unmatch or the window expires.",
-    likes: ["chika"],
-    comments: [],
-    shares: 1,
-    views: 210,
-    hoursAgo: 1,
-  },
-  {
-    id: "p10",
-    author: "chika",
-    kind: "original",
-    body: "Anonymous notes: blue-tick members can send them. Free members read one out of every three. The other two stay blurred until you upgrade.",
-    likes: ["lena", "ada"],
-    comments: [],
-    shares: 2,
-    views: 190,
-    hoursAgo: 1,
-  },
-];
-
-export const ADS: HouseAd[] = [
-  {
-    id: "ad_peak",
-    username: "peakmilk",
-    name: "Peak Milk",
-    copy: "Breakfast that keeps up with a long lecture day. A tin in the hostel kitchen still counts as a plan.",
-    cta: "See the tin",
-    color: "#1d4ed8",
-    impressions: 12400,
-    clicks: 310,
-    spendNgn: 80000,
-  },
-  {
-    id: "ad_cowry",
-    username: "cowrybank",
-    name: "Cowry Bank",
-    copy: "Move money without the speech. Cowry is a demo advertiser — your transfer to Luckey still goes to the founder account.",
-    cta: "Open Cowry",
-    color: "#0f766e",
-    impressions: 8600,
-    clicks: 190,
-    spendNgn: 50000,
-  },
-  {
-    id: "ad_learn",
-    username: "naijalearn",
-    name: "Naija Learn",
-    copy: "Short courses for people who already have a job. Evenings only, no video on this feed.",
-    cta: "Browse courses",
-    color: "#b45309",
-    impressions: 5400,
-    clicks: 162,
-    spendNgn: 30000,
-  },
-];
+/** No sample house ads. Sponsored cards come from the advertiser tables only. */
+export const ADS: HouseAd[] = [];
 
 export const TRANSFERS: DemoTransfer[] = [
   {
@@ -509,32 +329,11 @@ export const TRANSFERS: DemoTransfer[] = [
   },
 ];
 
-export const CONFESSIONS: DemoConfession[] = [
-  { id: "n1", to: "yagyok", body: "I joined for the dating tab and stayed for the writing. Do not tell the group.", public: true, hoursAgo: 8 },
-  { id: "n2", to: "ada", body: "Your fast-track note made me finally pay the ₦3,000. Receipt is in.", public: true, hoursAgo: 7 },
-  { id: "n3", to: "yagyok", body: "The distribute rule is the first repost design that does not feel like stealing the replies.", public: true, hoursAgo: 6 },
-  { id: "n4", to: "chika", body: "I wanted to quote your quote. The app told me to go back to the original. Fair.", public: true, hoursAgo: 5 },
-  { id: "n5", to: "ada", body: "Blocked someone and still saw them in Campus Builders. I thought it was a bug. It is the rule.", public: true, hoursAgo: 4 },
-  { id: "n6", to: "yagyok", body: "Whot AI played General Market on me twice. I am not mad. I am writing this anonymously anyway.", public: true, hoursAgo: 3 },
-  { id: "n7", to: "lena", body: "The $10 floor is annoying and also the reason I trust the price list.", public: false, hoursAgo: 2 },
-  { id: "n8", to: "yagyok", body: "Please keep ads out of the Secret Zone. I will pay the ₦1,000 if the room stays clean.", public: true, hoursAgo: 2 },
-  { id: "n9", to: "tunde", body: "Free-member view: you should only be able to read every third note. This one is a test of that lock.", public: true, hoursAgo: 1 },
-];
+/** No sample anonymous notes. */
+export const CONFESSIONS: DemoConfession[] = [];
 
-export const SECRET_CREATORS = [
-  {
-    username: "zara",
-    title: "Studio notes",
-    about: "Short dance clips for subscribers. Playbacks here are placeholders until storage is connected.",
-    subscribers: 42,
-  },
-  {
-    username: "mica",
-    title: "Night rehearsals",
-    about: "A second verified creator. Same ₦1,000 monthly subscription, same 70/30 month-end split.",
-    subscribers: 17,
-  },
-];
+/** No sample Secret Zone channels. Creators upload their own teasers. */
+export const SECRET_CREATORS: Array<{ username: string; title: string; about: string; subscribers: number }> = [];
 
 export const BANK = {
   bank: "GTBank",

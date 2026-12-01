@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { isSupabaseConfigured } from "@/lib/config";
 import { requireUser } from "@/lib/session";
-import { POSTS, PEOPLE, GROUPS } from "@/lib/demo/data";
+import { PEOPLE, GROUPS } from "@/lib/demo/data";
 import { searchDirectory } from "@/lib/social/load";
 import { FounderBadge } from "@/components/social/FounderBadge";
 
@@ -18,7 +18,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const live = session.supabase && isSupabaseConfigured() && q
     ? await searchDirectory(session.supabase, q, session.user.id).catch(() => null)
     : null;
-  const demoPosts = !live && q ? POSTS.filter((post) => post.body.toLowerCase().includes(q.toLowerCase())) : [];
+  const demoPosts: Array<{ id: string; author: string; body: string }> = [];
   const demoPeople = !live && q ? PEOPLE.filter((person) => person.username.includes(q.toLowerCase()) || person.displayName.toLowerCase().includes(q.toLowerCase())) : [];
   const demoGroups = !live && q ? GROUPS.filter((group) => group.name.toLowerCase().includes(q.toLowerCase())) : [];
 

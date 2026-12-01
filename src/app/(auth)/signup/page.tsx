@@ -4,10 +4,11 @@ import { useActionState } from "react";
 import { signUp, type FormState } from "../actions";
 import { AuthShell } from "@/components/AuthShell";
 import { FormStatus } from "@/components/FormStatus";
+import { PasswordField } from "@/components/PasswordField";
 export default function SignUpPage() {
   const [state, action, pending] = useActionState<FormState, FormData>(signUp, {});
   return (
-    <AuthShell title="Create your account" subtitle="Any Gmail or email. 18+ only. New members follow @yagyok automatically.">
+    <AuthShell title="Create your account" subtitle="Any email. 18+ only. You choose a username before the app opens, and that account follows @yagyok.">
       {state.message ? (
         <FormStatus message={state.message} />
       ) : (
@@ -19,7 +20,7 @@ export default function SignUpPage() {
           </div>
           <div>
             <label className="label" htmlFor="password">Password</label>
-            <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className="input" placeholder="At least 8 characters" />
+            <PasswordField id="password" name="password" minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
           </div>
           <label className="flex items-start gap-3 text-sm text-ink/70">
             <input type="checkbox" name="agree" required className="mt-1 h-4 w-4 accent-brand-500" />

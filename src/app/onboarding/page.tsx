@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { ProfileEditor } from "@/components/ProfileEditor";
 import { Logo } from "@/components/Logo";
+import { isChosenUsername } from "@/lib/username";
 
 export const metadata = { title: "Set up your profile" };
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function OnboardingPage() {
   const { profile } = await requireUser();
   if (!profile) redirect("/login");
-  if (profile.onboarded) redirect("/feed");
+  if (profile.onboarded && isChosenUsername(profile.username)) redirect("/feed");
   return (
     <main className="mx-auto max-w-md px-5 py-8">
       <Logo />

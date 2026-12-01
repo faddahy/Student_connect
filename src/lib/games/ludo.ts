@@ -29,7 +29,7 @@ export const LUDO_YARD: ReadonlyArray<ReadonlyArray<readonly [number, number]>> 
   [[10, 1], [10, 4], [13, 1], [13, 4]],
 ];
 
-/** Red, green, yellow, blue, clockwise. Two-player games use every colour. */
+/** Red, green, yellow, blue, clockwise. A 2-player side owns the two opposite colours. */
 export const LUDO_OFFSET = [0, 13, 26, 39] as const;
 
 /**
@@ -49,14 +49,17 @@ export interface DieMove {
 }
 
 export interface LudoState {
-  /** -1 yard, 0–50 main-track steps from that player's start, 51–55 home lane, 56 finished. */
+  /** -1 yard, 0–50 main-track steps from that colour's start, 51–55 home lane, 56 finished. */
   tokens: number[][];
-  /** Colour seats in turn order. Two-player games still walk all four colours. */
+  /** Colour seats. Index 0 red, 1 green, 2 yellow, 3 blue. */
   seats: number[];
-  /** Which player owns each seat. In a 2-player game, owners alternate around the board. */
+  /** Which player owns each colour seat. In a 2-player game the owners are Red/Yellow and Green/Blue. */
   owners: number[];
   players: 2 | 4;
+  /** Player index, not a colour. A 2-player turn is one roll for that person. */
   turn: number;
+  /** Colour seat spending the current dice. Null until a 2-player side chooses a house. */
+  activeSeat: number | null;
   /** Dice still waiting to be played. Empty while the turn is waiting for a roll. */
   dice: number[];
   /** The two numbers from the latest roll, kept visible in the center box. */
@@ -77,6 +80,7 @@ export function createLudo(mode: "ai" | "pass", players: 2 | 4 = 2): LudoState {
     owners,
     players,
     turn: 0,
+    activeSeat: null,
     dice: [],
     shownDice: null,
     bonusRoll: false,
@@ -84,9 +88,7 @@ export function createLudo(mode: "ai" | "pass", players: 2 | 4 = 2): LudoState {
     winner: null,
     message:
       players === 2
-        ? mode === "ai"
-          ? "You play Red and Yellow, opposite corners. The opponent plays Green and Blue. Only a single 6 brings a token out."
-          : "Two players, four colours. Red and Yellow face Green and Blue. Red rolls first."
+        ? "One roll for both houses. Choose Red or Yellow, or Green or Blue, after you see the dice. Only a single 6 brings a token out."
         : mode === "ai"
           ? "You are Red. All four tokens start at home. Only a single 6 brings one out."
           : "Pass-and-play. All tokens start at home. Red rolls first.",
@@ -96,7 +98,16 @@ export function createLudo(mode: "ai" | "pass", players: 2 | 4 = 2): LudoState {
 
 export function humanToMove(state: LudoState): boolean {
   if (state.mode !== "ai") return true;
-  return (state.owners[state.turn] ?? 0) === 0;
+  return state.turn === 0;
+}
+
+export function housesOf(state: LudoState, player = state.turn): number[] {
+  return state.seats.filter((seat) => state.owners[seat] === player);
+}
+
+export function turnLabel(state: LudoState, player = state.turn): string {
+  if (state.players === 2) return player === 0 ? "Red & Yellow" : "Green & Blue";
+  return LUDO_NAMES[state.seats[player] ?? player];
 }
 
 export function winnerLabel(state: LudoState): string {
@@ -133,16 +144,38 @@ function canApply(pos: number, die: number): boolean {
   return pos + die <= 56;
 }
 
-export function legalMoves(state: LudoState): DieMove[] {
-  if (state.winner !== null || state.dice.length === 0) return [];
+export function movesForSeat(state: LudoState, seat: number): DieMove[] {
+  if (state.winner !== null || state.dice.length === 0 || state.tokens[seat] === undefined) return [];
   const moves: DieMove[] = [];
   state.dice.forEach((die, dieIndex) => {
     if (!dieIsPlayable(die)) return;
-    state.tokens[state.turn].forEach((pos, tokenIndex) => {
+    state.tokens[seat].forEach((pos, tokenIndex) => {
       if (canApply(pos, die)) moves.push({ tokenIndex, dieIndex });
     });
   });
   return moves;
+}
+
+export function legalMoves(state: LudoState): DieMove[] {
+  if (state.activeSeat === null) return [];
+  return movesForSeat(state, state.activeSeat);
+}
+
+/** After one roll, a 2-player side picks which of its two houses spends both dice. */
+export function chooseHouse(state: LudoState, seat: number): LudoState {
+  if (state.winner !== null || state.dice.length === 0) return state;
+  const next = clone(state);
+  if (state.owners[seat] !== state.turn) {
+    next.message = "That house belongs to the other player.";
+    return next;
+  }
+  if (movesForSeat(state, seat).length === 0) {
+    next.message = `${LUDO_NAMES[state.seats[seat]]} cannot use this roll. Choose the other house.`;
+    return next;
+  }
+  next.activeSeat = seat;
+  next.message = `Spending ${state.dice.join(" and ")} on ${LUDO_NAMES[state.seats[seat]]}. Choose a token.`;
+  return next;
 }
 
 export function legalTokenIndexes(state: LudoState): number[] {
@@ -159,6 +192,7 @@ export function playRoll(state: LudoState, dice: readonly [number, number]): Lud
   const next = clone(state);
   const [first, second] = dice;
   next.shownDice = [first, second];
+  next.activeSeat = null;
   const doubleSix = first === 6 && second === 6;
   if (doubleSix) {
     next.doubleSixStreak += 1;
@@ -166,8 +200,9 @@ export function playRoll(state: LudoState, dice: readonly [number, number]): Lud
       next.doubleSixStreak = 0;
       next.bonusRoll = false;
       next.dice = [];
-      next.turn = (next.turn + 1) % next.seats.length;
-      next.message = `${nameOf(state)} rolled 6 and 6. Three double sixes in a row. The turn is forfeited.`;
+      next.activeSeat = null;
+      next.turn = (next.turn + 1) % next.players;
+      next.message = `${turnLabel(state)} rolled 6 and 6. Three double sixes in a row. The turn is forfeited.`;
       return next;
     }
     next.bonusRoll = true;
@@ -176,36 +211,48 @@ export function playRoll(state: LudoState, dice: readonly [number, number]): Lud
     next.bonusRoll = false;
   }
   next.dice = [first, second];
-  if (legalMoves(next).length === 0) {
-    return finishDice(next, `${nameOf(next)} rolled ${first} and ${second} and cannot move.`);
+  if (next.players === 4) next.activeSeat = next.turn;
+  const playable = next.players === 2
+    ? housesOf(next).some((seat) => movesForSeat(next, seat).length > 0)
+    : movesForSeat(next, next.activeSeat ?? next.turn).length > 0;
+  if (!playable) {
+    return finishDice(next, `${turnLabel(next)} rolled ${first} and ${second} and cannot move.`);
   }
-  next.message = `${nameOf(next)} rolled ${first} and ${second}. Choose a token.`;
+  next.message = next.players === 2
+    ? `${turnLabel(next)} rolled ${first} and ${second}. Choose which house to spend it on.`
+    : `${nameOf(next)} rolled ${first} and ${second}. Choose a token.`;
   return next;
 }
 
 export function applyMove(state: LudoState, tokenIndex: number, dieIndex: number): LudoState {
   const next = clone(state);
+  const seatIndex = next.activeSeat;
+  if (seatIndex === null) {
+    next.message = "Choose which house to spend this roll on.";
+    return next;
+  }
   const allowed = legalMoves(next).some((move) => move.tokenIndex === tokenIndex && move.dieIndex === dieIndex);
   if (!allowed) {
     next.message = "That token cannot use this die.";
     return next;
   }
   const die = next.dice[dieIndex];
-  const pos = next.tokens[next.turn][tokenIndex];
-  const seat = next.seats[next.turn];
-  if (pos < 0) next.tokens[next.turn][tokenIndex] = 0;
-  else next.tokens[next.turn][tokenIndex] = pos + die;
-  let landed = next.tokens[next.turn][tokenIndex];
+  const pos = next.tokens[seatIndex][tokenIndex];
+  const seat = next.seats[seatIndex];
+  const house = LUDO_NAMES[seat];
+  if (pos < 0) next.tokens[seatIndex][tokenIndex] = 0;
+  else next.tokens[seatIndex][tokenIndex] = pos + die;
+  let landed = next.tokens[seatIndex][tokenIndex];
   let captured = false;
   if (landed <= 50) {
     const square = globalSquare(seat, landed);
     if (square !== null) {
-      next.tokens.forEach((tokens, owner) => {
-        if (owner === next.turn) return;
-        if ((next.owners[owner] ?? owner) === (next.owners[next.turn] ?? next.turn)) return;
+      next.tokens.forEach((tokens, ownerSeat) => {
+        if (ownerSeat === seatIndex) return;
+        if ((next.owners[ownerSeat] ?? ownerSeat) === (next.owners[seatIndex] ?? next.turn)) return;
         tokens.forEach((their, index) => {
           if (their < 0 || their > 50) return;
-          if (globalSquare(next.seats[owner], their) === square) {
+          if (globalSquare(next.seats[ownerSeat], their) === square) {
             tokens[index] = -1;
             captured = true;
           }
@@ -214,28 +261,29 @@ export function applyMove(state: LudoState, tokenIndex: number, dieIndex: number
     }
   }
   if (captured) {
-    next.tokens[next.turn][tokenIndex] = 56;
+    next.tokens[seatIndex][tokenIndex] = 56;
     landed = 56;
   }
   next.dice = next.dice.filter((_, index) => index !== dieIndex);
-  const owner = next.owners[next.turn] ?? next.turn;
+  const owner = next.owners[seatIndex] ?? next.turn;
   const playerDone = next.seats.every(
     (_, index) => (next.owners[index] ?? index) !== owner || next.tokens[index].every((cell) => cell === 56),
   );
   if (playerDone) {
     next.winner = owner;
     next.dice = [];
+    next.activeSeat = null;
     next.bonusRoll = false;
     next.message = `${winnerLabel(next)} brought every token home.`;
     return next;
   }
   const detail = captured
-    ? `${nameOf(next)} pecked a token and that seed went straight home.`
+    ? `${house} pecked a token and that seed went straight home.`
     : pos < 0
-      ? `${nameOf(next)} brought a token out with a single 6.`
+      ? `${house} brought a token out with a single 6.`
       : landed === 56
-        ? `${nameOf(next)} finished a token on an exact roll.`
-        : `${nameOf(next)} moved.`;
+        ? `${house} finished a token on an exact roll.`
+        : `${house} moved.`;
   return finishDice(next, detail);
 }
 
@@ -261,6 +309,16 @@ export function stepAi(state: LudoState, rng: () => number = Math.random): LudoS
       if (next.winner !== null || humanToMove(next)) break;
       if (next.dice.length === 0) continue;
     }
+    if (next.activeSeat === null) {
+      const seats = housesOf(next).filter((seat) => movesForSeat(next, seat).length > 0);
+      if (seats.length === 0) {
+        next = finishDice(next, next.message);
+        continue;
+      }
+      const seat = [...seats].sort((a, b) => movesForSeat(next, b).length - movesForSeat(next, a).length)[0];
+      next = chooseHouse(next, seat);
+      continue;
+    }
     const moves = legalMoves(next);
     if (moves.length === 0) {
       next = finishDice(next, next.message);
@@ -273,46 +331,60 @@ export function stepAi(state: LudoState, rng: () => number = Math.random): LudoS
 }
 
 function pickAiMove(state: LudoState, moves: DieMove[]): DieMove {
-  const seat = state.seats[state.turn];
+  const seatIndex = state.activeSeat ?? state.turn;
+  const seat = state.seats[seatIndex];
   const capturing = moves.find((move) => {
     const die = state.dice[move.dieIndex];
-    const pos = state.tokens[state.turn][move.tokenIndex];
+    const pos = state.tokens[seatIndex][move.tokenIndex];
     if (pos < 0 || die === undefined) return false;
     const dest = pos + die;
     if (dest > 50) return false;
     const square = globalSquare(seat, dest);
     if (square === null) return false;
     return state.tokens.some((tokens, owner) => {
-      if ((state.owners[owner] ?? owner) === (state.owners[state.turn] ?? state.turn)) return false;
+      if ((state.owners[owner] ?? owner) === (state.owners[seatIndex] ?? state.turn)) return false;
       return tokens.some((their) => their >= 0 && their <= 50 && globalSquare(state.seats[owner], their) === square);
     });
   });
   if (capturing) return capturing;
-  const exiting = moves.find((move) => state.tokens[state.turn][move.tokenIndex] < 0);
+  const exiting = moves.find((move) => state.tokens[seatIndex][move.tokenIndex] < 0);
   if (exiting) return exiting;
   return [...moves].sort(
-    (a, b) => state.tokens[state.turn][b.tokenIndex] - state.tokens[state.turn][a.tokenIndex],
+    (a, b) => state.tokens[seatIndex][b.tokenIndex] - state.tokens[seatIndex][a.tokenIndex],
   )[0];
 }
 
 function finishDice(state: LudoState, message: string): LudoState {
-  if (legalMoves(state).length > 0) {
+  if (state.activeSeat !== null && legalMoves(state).length > 0) {
+    state.message = message;
+    return state;
+  }
+  if (
+    state.players === 2 &&
+    state.activeSeat === null &&
+    state.dice.length > 0 &&
+    housesOf(state).some((seat) => movesForSeat(state, seat).length > 0)
+  ) {
     state.message = message;
     return state;
   }
   state.dice = [];
+  state.activeSeat = null;
   if (state.bonusRoll) {
     state.bonusRoll = false;
     state.message = `${message} Double six — roll again.`;
     return state;
   }
-  state.turn = (state.turn + 1) % state.seats.length;
+  state.turn = (state.turn + 1) % state.players;
   state.message = message;
   return state;
 }
 
 export function nameOf(state: LudoState, turn = state.turn): string {
-  return LUDO_NAMES[state.seats[turn]];
+  if (state.players === 2 && state.activeSeat !== null && turn === state.turn) {
+    return LUDO_NAMES[state.seats[state.activeSeat]];
+  }
+  return turnLabel(state, turn);
 }
 
 export function tokenCell(seat: number, pos: number, yardIndex: number): readonly [number, number] {

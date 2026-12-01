@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, type FormState } from "../actions";
 import { FormStatus } from "@/components/FormStatus";
+import { PasswordField } from "@/components/PasswordField";
 
 export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signIn, {});
@@ -16,7 +17,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
       </div>
       <div>
         <label className="label" htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" required autoComplete="current-password" className="input" />
+        <PasswordField id="password" name="password" autoComplete="current-password" />
       </div>
       <FormStatus error={state.error} />
       <button className="btn-primary w-full" disabled={pending}>{pending ? "Logging in…" : "Log in"}</button>
