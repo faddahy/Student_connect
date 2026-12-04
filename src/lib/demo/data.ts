@@ -337,8 +337,8 @@ export const SECRET_CREATORS: Array<{ username: string; title: string; about: st
 
 export const BANK = {
   bank: "GTBank",
-  accountName: "Luckey",
-  accountNumber: "0123456789",
+  accountName: "Yagyok Faddah",
+  accountNumber: "0655406168",
   narration: "Your @username and the plan (monthly, fast-track, or yearly)",
 };
 

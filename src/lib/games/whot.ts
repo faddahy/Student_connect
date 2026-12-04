@@ -1,6 +1,6 @@
 export type WhotSuit = "circle" | "triangle" | "cross" | "square" | "star";
 export type WhotCard = { id: string; suit: WhotSuit | "whot"; rank: number | "whot" };
-export type WhotStyle = "nigerian" | "no-defence" | "plain";
+export type WhotStyle = "nigerian" | "no-defence" | "plain" | "highest-out";
 
 export interface WhotState {
   hands: [WhotCard[], WhotCard[]];
@@ -48,7 +48,12 @@ export const WHOT_STYLES: Array<{ id: WhotStyle; label: string; detail: string }
   {
     id: "plain",
     label: "Plain market",
-    detail: "Match the shape or the number. Whot calls the next shape. No pick, hold, or market effects.",
+    detail: "Match the shape or the number. The 20 (I need) calls the next shape. No pick, hold, or market effects.",
+  },
+  {
+    id: "highest-out",
+    label: "Highest number out",
+    detail: "When the market is empty and someone must draw, every hand is counted. The highest total is out.",
   },
 ];
 
@@ -148,6 +153,7 @@ export function drawForCurrent(state: WhotState): WhotState {
   if (next.pendingTwos > 0) count = next.pendingTwos * 2;
   else if (next.pendingFives > 0) count = next.pendingFives * 3;
   drawInto(next, player, count);
+  if (next.winner !== null) return next;
   next.pendingTwos = 0;
   next.pendingFives = 0;
   next.playAgain = false;
@@ -170,8 +176,17 @@ export function stepAi(state: WhotState): WhotState {
 }
 
 export function labelCard(card: WhotCard): string {
-  if (card.rank === "whot") return "Whot";
+  if (card.rank === "whot") return "20 I need";
   return `${card.rank} ${labelSuit(card.suit as WhotSuit)}`;
+}
+
+/** Wild cards count as 20, the I need card. */
+export function cardPoints(card: WhotCard): number {
+  return card.rank === "whot" ? 20 : card.rank;
+}
+
+export function handTotal(hand: readonly WhotCard[]): number {
+  return hand.reduce((sum, card) => sum + cardPoints(card), 0);
 }
 
 export function labelSuit(suit: WhotSuit): string {
@@ -185,7 +200,7 @@ export function specialName(card: WhotCard, style: WhotStyle = "nigerian"): stri
   if (card.rank === 5) return "Pick 3";
   if (card.rank === 8) return "Suspension";
   if (card.rank === 14) return "General Market";
-  if (card.rank === "whot") return "Whot";
+  if (card.rank === "whot") return "I need";
   return null;
 }
 
@@ -283,11 +298,34 @@ function pendingHint(state: WhotState): string {
 
 function drawInto(state: WhotState, player: 0 | 1, count: number) {
   for (let i = 0; i < count; i++) {
-    if (state.draw.length === 0) refill(state);
+    if (state.draw.length === 0) {
+      if (state.style === "highest-out") {
+        resolveHighestOut(state);
+        return;
+      }
+      refill(state);
+    }
     const card = state.draw.pop();
-    if (!card) return;
+    if (!card) {
+      if (state.style === "highest-out") resolveHighestOut(state);
+      return;
+    }
     state.hands[player].push(card);
   }
+}
+
+function resolveHighestOut(state: WhotState) {
+  const totals = [handTotal(state.hands[0]), handTotal(state.hands[1])] as const;
+  if (totals[0] === totals[1]) {
+    state.winner = state.current === 0 ? 1 : 0;
+    state.message = `Market is empty. Both hands total ${totals[0]}. The player who had to draw is out.`;
+  } else {
+    state.winner = totals[0] > totals[1] ? 1 : 0;
+    state.message = `Market is empty. Hands total ${totals[0]} and ${totals[1]}. Highest number is out.`;
+  }
+  state.playAgain = false;
+  state.pendingTwos = 0;
+  state.pendingFives = 0;
 }
 
 function refill(state: WhotState) {

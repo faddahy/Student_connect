@@ -1,4 +1,4 @@
-<h2>Reset your Luckey password</h2>
-<p>Press the button. Opening this email does not use the link up. It stays valid until you press Continue.</p>
-<p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery">Continue to reset</a></p>
-<p>If you asked for this on https://luckey-app.vercel.app, the button should open that site. Paste the address into the same browser if the button does not open.</p>
+<h2>Your Luckey reset code</h2>
+<p>Enter this 6-digit code in the app. The new-password box stays closed until the code is correct.</p>
+<p style="font-size:32px;font-weight:800;letter-spacing:0.3em">{{ .Token }}</p>
+<p>Older reset links still open the confirm page and wait for Continue.</p>

@@ -514,9 +514,9 @@ export async function loadFundraisers(supabase: DB, viewerId: string, staff: boo
 export async function loadFinance(supabase: DB) {
   const { data } = await supabase.from("platform_finance").select("bank_name, account_name, account_number, instructions").eq("id", 1).maybeSingle();
   return {
-    bankName: (data?.bank_name as string) || "Luckey Finance",
-    accountName: (data?.account_name as string) || "Luckey Sponsorship",
-    accountNumber: (data?.account_number as string) || "0000000000",
+    bankName: (data?.bank_name as string) || "GTBank",
+    accountName: (data?.account_name as string) || "Yagyok Faddah",
+    accountNumber: (data?.account_number as string) || "0655406168",
     instructions: (data?.instructions as string) || "Use the campaign reference as the transfer description.",
   };
 }
