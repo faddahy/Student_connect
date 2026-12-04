@@ -354,6 +354,35 @@ function pickAiMove(state: LudoState, moves: DieMove[]): DieMove {
   )[0];
 }
 
+/**
+ * Spends every die on the only piece that can move.
+ * Does nothing when a 6 could still bring a different piece out of the yard.
+ * A home-lane piece that can finish on one exact die is included: that die is spent first.
+ * Returns the same state object when nothing is spent.
+ */
+export function applyAutoSpend(state: LudoState): LudoState {
+  if (state.winner !== null || state.dice.length === 0 || state.activeSeat === null) return state;
+  const tokens = legalTokenIndexes(state);
+  if (tokens.length !== 1) return state;
+  const token = tokens[0];
+  const seat = state.activeSeat;
+  const pos = state.tokens[seat][token];
+  const yardWaiting = state.tokens[seat].some((cell, index) => index !== token && cell < 0);
+  if (state.dice.some((die) => die === 6) && yardWaiting && pos >= 0) return state;
+  let next = state;
+  for (let guard = 0; guard < 4 && next.dice.length > 0 && next.winner === null && next.activeSeat !== null; guard += 1) {
+    const options = diceForToken(next, token);
+    if (options.length === 0) break;
+    const here = next.tokens[next.activeSeat][token];
+    const exact = options.find((dieIndex) => here >= 51 && here + next.dice[dieIndex] === 56);
+    const moved = applyMove(next, token, exact ?? options[0]);
+    if (moved.dice.length === next.dice.length && moved.winner === next.winner) break;
+    next = moved;
+  }
+  if (next.dice.length === state.dice.length && next.winner === state.winner) return state;
+  return next;
+}
+
 function finishDice(state: LudoState, message: string): LudoState {
   if (state.activeSeat !== null && legalMoves(state).length > 0) {
     state.message = message;

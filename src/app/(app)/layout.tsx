@@ -8,6 +8,7 @@ import { isAdminEmail } from "@/lib/supabase/admin";
 import { isFounderAccount } from "@/lib/founder";
 import { isChosenUsername } from "@/lib/username";
 import { unreadCount } from "@/lib/social/load";
+import { IdleReturn } from "@/components/IdleReturn";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-24">
+      <IdleReturn />
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/5 bg-navy/90 px-4 py-3 backdrop-blur">
         <Link href="/feed" aria-label="Luckey home"><Logo small /></Link>
         <div className="flex items-center gap-1.5">

@@ -138,9 +138,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     };
   });
   const finance = {
-    bank_name: (financeRow.data?.bank_name as string) || "Luckey Finance",
-    account_name: (financeRow.data?.account_name as string) || "Luckey Sponsorship",
-    account_number: (financeRow.data?.account_number as string) || "0000000000",
+    bank_name: (financeRow.data?.bank_name as string) || "GTBank",
+    account_name: (financeRow.data?.account_name as string) || "Yagyok Faddah",
+    account_number: (financeRow.data?.account_number as string) || "0655406168",
     instructions: (financeRow.data?.instructions as string) || "Use the campaign reference as the transfer description.",
   };
 

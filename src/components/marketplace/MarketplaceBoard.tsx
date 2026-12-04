@@ -36,7 +36,7 @@ export function MarketplaceBoard({ listings, canSell }: { listings: LiveListing[
             <h2 className="mt-3 font-bold">{item.name}</h2>
             <p className="text-sm text-ink/60">{item.brand}{item.priceNgn !== null ? ` · ${naira(item.priceNgn)}` : ""}</p>
             <p className="mt-2 text-sm leading-relaxed">{item.description}</p>
-            <Link href={`/u/${item.seller.username}`} className="mt-3 inline-block text-sm font-semibold text-brand-200">Message @{item.seller.username}</Link>
+            <Link href={`/messages?with=${item.seller.username}`} className="mt-3 inline-block text-sm font-semibold text-white">Message @{item.seller.username}</Link>
           </article>
         ))}
       </div>

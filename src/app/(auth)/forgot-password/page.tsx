@@ -1,18 +1,12 @@
-"use client";
-import { useActionState } from "react";
-import { requestPasswordReset, type FormState } from "../actions";
 import { AuthShell } from "@/components/AuthShell";
-import { FormStatus } from "@/components/FormStatus";
+import { ResetByCode } from "./ResetByCode";
+
+export const metadata = { title: "Reset password" };
 
 export default function ForgotPage() {
-  const [state, action, pending] = useActionState<FormState, FormData>(requestPasswordReset, {});
   return (
-    <AuthShell title="Reset password" subtitle="We'll email you a reset link.">
-      <form action={action} className="space-y-4">
-        <input name="email" type="email" required className="input" placeholder="you@gmail.com" />
-        <FormStatus error={state.error} message={state.message} />
-        <button className="btn-primary w-full" disabled={pending}>Send reset link</button>
-      </form>
+    <AuthShell title="Reset password" subtitle="We'll email a 6-digit code. The new password stays closed until that code is correct.">
+      <ResetByCode />
     </AuthShell>
   );
 }

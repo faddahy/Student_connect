@@ -62,6 +62,9 @@ export function LiveProfile({
           {viewerFollows ? "Following" : "Follow"}
         </button>
       )}
+      {!self && person.username && (
+        <Link href={`/messages?with=${person.username}`} className="btn-ghost mt-2 w-full py-2 text-sm">Message</Link>
+      )}
       {self && <Link href="/saved" className="btn-ghost mt-4 w-full">Saved posts</Link>}
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <Stat label="Posts" value={posts.length} />

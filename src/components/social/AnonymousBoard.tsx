@@ -31,11 +31,11 @@ export function AnonymousBoard({
       messages: notes,
     },
   ]);
-  const [active, setActive] = useState("campus-gossip");
+  const [inside, setInside] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [sent, setSent] = useState<string>();
-  const group = groups.find((item) => item.slug === active) ?? groups[0];
+  const group = groups.find((item) => item.slug === inside) ?? null;
   const canCreate = canCreateAnonymousGroup(viewer.blueTick);
 
   async function create() {
@@ -49,9 +49,8 @@ export function AnonymousBoard({
     }
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
     setGroups((current) => [...current, { slug, name: title, about: "Public. Anyone can join.", messages: [] }]);
-    setActive(slug);
     setName("");
-    setSent("Group created. Anyone can join.");
+    setSent("Group created. Open it when you want. Messages keep the same look.");
   }
 
   function send() {
@@ -59,7 +58,7 @@ export function AnonymousBoard({
     const text = body.trim();
     if (!text) return;
     const note: DemoConfession = { id: `local-${Date.now()}`, to: inbox, body: text, public: true, hoursAgo: 0 };
-    setGroups((current) => current.map((item) => (item.slug === group.slug ? { ...item, messages: [note, ...item.messages] } : item)));
+    setGroups((current) => current.map((item) => (item.slug === group?.slug ? { ...item, messages: [note, ...item.messages] } : item)));
     setBody("");
     setSent("Sent anonymously. Your name is not attached.");
   }
@@ -69,32 +68,46 @@ export function AnonymousBoard({
       <h1 className="text-2xl font-extrabold">Anonymous</h1>
       <p className="mt-1 text-sm text-ink/55">Public gossip groups. Anyone can join. Free members read 1 of every 3 messages.</p>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {groups.map((item) => (
-          <button key={item.slug} type="button" className={`chip shrink-0 ${item.slug === group?.slug ? "chip-on" : ""}`} onClick={() => setActive(item.slug)}>
-            {item.name}
-          </button>
-        ))}
-      </div>
+      {!group && (
+        <section className="card mt-4">
+          <p className="font-bold">Groups</p>
+          <ul className="mt-3 space-y-2">
+            {groups.map((item) => (
+              <li key={item.slug}>
+                <button type="button" className="w-full rounded-2xl bg-white px-3 py-3 text-left font-bold text-black" onClick={() => { setInside(item.slug); setSent(undefined); setBody(""); }}>
+                  {item.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {canCreate ? (
+            <div className="mt-4 flex gap-2">
+              <input value={name} onChange={(event) => setName(event.target.value)} className="input py-2" placeholder="New group name" aria-label="New group name" />
+              <button type="button" className="btn-primary px-4 py-2 text-sm" onClick={() => void create()}>Create group</button>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-ink/60">
+              Non-premium users cannot create an anonymous group.{" "}
+              <Link href="/verify" className="font-semibold text-brand-200">Subscribe Premium</Link>
+            </p>
+          )}
+          {sent && <p className="mt-2 text-sm text-emerald-300">{sent}</p>}
+        </section>
+      )}
 
+      {group && (
       <section className="card mt-3">
-        <p className="font-bold">{group?.name}</p>
-        <p className="mt-1 text-sm text-ink/60">{group?.about} Joined.</p>
-        {canCreate ? (
-          <div className="mt-3 flex gap-2">
-            <input value={name} onChange={(event) => setName(event.target.value)} className="input py-2" placeholder="New group name" />
-            <button type="button" className="btn-primary px-4 py-2 text-sm" onClick={() => void create()}>Create</button>
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-ink/60">
-            Non-premium users cannot create an anonymous group.{" "}
-            <Link href="/verify" className="font-semibold text-brand-200">Subscribe Premium</Link>
-          </p>
-        )}
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-bold">{group.name}</p>
+          <button type="button" className="rounded-full bg-white px-3 py-1.5 text-sm font-black text-black" onClick={() => { setInside(null); setBody(""); setSent(undefined); }}>Leave group</button>
+        </div>
+        <p className="mt-1 text-sm text-ink/60">{group.about}</p>
+        <p className="mt-2 text-xs text-white/70">Create group stays closed until you leave.</p>
       </section>
+      )}
 
-      <section className="card mt-3">
-        <label className="label" htmlFor="anon">Message {group?.name}</label>
+      {group && <section className="card mt-3">
+        <label className="label" htmlFor="anon">Message {group.name}</label>
         <textarea id="anon" value={body} onChange={(event) => setBody(event.target.value)} className="input min-h-24" placeholder="Say it without your name." disabled={!viewer.blueTick} />
         {viewer.blueTick ? (
           <button type="button" className="btn-primary mt-3 w-full" onClick={send}>Send anonymously</button>
@@ -102,9 +115,9 @@ export function AnonymousBoard({
           <p className="mt-3 text-sm text-ink/60">Only premium members can send. <Link href="/verify" className="font-semibold text-brand-200">Upgrade</Link></p>
         )}
         {sent && <p className="mt-2 text-sm text-emerald-300">{sent}</p>}
-      </section>
+      </section>}
 
-      <div className="mt-4 space-y-3">
+      {group && <div className="mt-4 space-y-3">
         {(group?.messages ?? []).length === 0 && <p className="text-sm text-ink/50">No notes yet.</p>}
         {(group?.messages ?? []).map((note, index) => {
           const visibility = anonymousVisibility(index, viewer.blueTick);
@@ -129,7 +142,7 @@ export function AnonymousBoard({
             </article>
           );
         })}
-      </div>
+      </div>}
     </main>
   );
 }

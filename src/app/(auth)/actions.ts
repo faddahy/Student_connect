@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isAllowedEmail, isSupabaseConfigured, SITE_URL } from "@/lib/config";
+import { demoRecoveryAccepted, recoveryCodeError } from "@/lib/recovery-code";
 
 async function siteOrigin() {
   const headerList = await headers();
@@ -70,13 +71,30 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   if (!isAllowedEmail(email)) return { error: "Enter the email on your account." };
-  if (!isSupabaseConfigured()) return { message: "Demo mode does not send email. Open the feed to continue." };
+  if (!isSupabaseConfigured()) return { message: "sent" };
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${await siteOrigin()}/auth/confirm?next=/reset-password`,
   });
   if (error) return { error: friendly(error.message) };
-  return { message: "If that account exists, a reset link is on its way." };
+  return { message: "sent" };
+}
+
+/** Recovery OTP. The password box stays closed until this returns without an error. */
+export async function verifyRecoveryCode(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const code = String(formData.get("code") || "").trim();
+  if (!isAllowedEmail(email)) return { error: "Enter the email on your account." };
+  const codeError = recoveryCodeError(code);
+  if (codeError) return { error: codeError };
+  if (!isSupabaseConfigured()) {
+    if (demoRecoveryAccepted(code)) return { message: "verified" };
+    return { error: "That code is not correct." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "recovery" });
+  if (error) return { error: "That code is not correct." };
+  return { message: "verified" };
 }
 
 export async function updatePassword(_prev: FormState, formData: FormData): Promise<FormState> {

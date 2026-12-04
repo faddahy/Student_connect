@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  applyAutoSpend,
   applyMove,
   chooseHouse,
   createLudo,
@@ -24,6 +25,7 @@ import {
   type LudoState,
 } from "@/lib/games/ludo";
 import { StakeBar } from "@/components/games/StakeBar";
+import { GameSettings, rememberWin } from "@/components/games/GameSettings";
 
 export function LudoBoard() {
   const [mode, setMode] = useState<"ai" | "pass">("ai");
@@ -39,8 +41,10 @@ export function LudoBoard() {
   }
 
   function after(next: LudoState): LudoState {
-    if (next.mode === "ai" && next.turn !== 0 && next.winner === null) return stepAi(next);
-    return next;
+    const spent = applyAutoSpend(next);
+    if (spent.winner === 0) rememberWin("ludo");
+    if (spent.mode === "ai" && spent.turn !== 0 && spent.winner === null) return stepAi(spent);
+    return spent;
   }
 
   function roll() {
@@ -55,13 +59,17 @@ export function LudoBoard() {
 
   function spend(seat: number) {
     setChoice(null);
-    setState((current) => chooseHouse(current, seat));
+    setState((current) => after(chooseHouse(current, seat)));
   }
 
   function onToken(index: number) {
+    if (!legal.has(index) || state.dice.length === 0) return;
+    if (state.dice.length > 1) {
+      setChoice({ token: index, dice: state.dice.map((_, dieIndex) => dieIndex) });
+      return;
+    }
     const options = diceForToken(state, index);
     if (options.length === 1) move(index, options[0]);
-    else if (options.length > 1) setChoice({ token: index, dice: options });
   }
 
   const legal = new Set(legalTokenIndexes(state));
@@ -69,18 +77,31 @@ export function LudoBoard() {
   const shown = state.shownDice;
 
   return (
-    <div data-testid="ludo-board">
-      <StakeBar players={players} />
-      <div className="mb-3 flex flex-wrap gap-2">
+    <div className="flex h-full min-h-0 flex-col" data-testid="ludo-board">
+      <div className="flex items-center gap-1">
         <button type="button" className={`chip ${mode === "ai" ? "chip-on" : ""}`} onClick={() => restart("ai", players)}>Vs AI</button>
-        <button type="button" className={`chip ${mode === "pass" ? "chip-on" : ""}`} onClick={() => restart("pass", players)}>Pass and play</button>
-        <button type="button" className={`chip ${players === 4 ? "chip-on" : ""}`} onClick={() => restart(mode, players === 4 ? 2 : 4)}>
-          {players === 4 ? "4 players" : "2 players"}
-        </button>
+        <button type="button" className={`chip ${mode === "pass" ? "chip-on" : ""}`} onClick={() => restart("pass", players)}>Pass</button>
+        <button type="button" className="chip" onClick={() => restart(mode, players === 4 ? 2 : 4)}>{players === 4 ? "4" : "2"}</button>
+        <GameSettings
+          storageKey="ludo"
+          onRestart={() => restart(mode, players)}
+          rules={[
+            "Tap an eligible piece, then choose Die A or Die B.",
+            "If only one piece can move and a 6 would not bring another out, both dice are spent on it.",
+            "A home-lane piece that needs one exact die, and is the only piece that can move, spends that die automatically.",
+            "Only a single 6 leaves the yard. The home lane needs an exact number.",
+          ]}
+        />
+        <details className="relative">
+          <summary className="cursor-pointer text-xs font-black text-white">Table</summary>
+          <div className="absolute right-0 z-20 w-72">
+            <StakeBar players={players} />
+          </div>
+        </details>
       </div>
-      <p className="mb-3 text-sm text-ink/70">{state.message}</p>
+      <p className="mt-1 line-clamp-1 text-xs text-white">{state.message}</p>
       {shown && <p className="mb-2 text-center text-sm font-semibold">Rolled {shown[0]} and {shown[1]}.</p>}
-      <div className="relative mx-auto aspect-square w-full max-w-md">
+      <div className="relative mx-auto mt-1 aspect-square w-full max-w-[18rem] shrink">
         <div className="grid h-full w-full grid-cols-[repeat(15,minmax(0,1fr))] gap-px rounded-2xl bg-[#10203a] p-1">
           {cells.map((cell) => (
             <div key={cell.key} className="relative" style={{ background: cell.bg }}>
@@ -124,23 +145,20 @@ export function LudoBoard() {
         </div>
       )}
       {choice && (
-        <div className="mt-3 flex gap-2">
-          {choice.dice.map((dieIndex) => (
-            <button key={dieIndex} type="button" className="btn-primary flex-1 py-2 text-sm" onClick={() => move(choice.token, dieIndex)}>
-              Use {state.dice[dieIndex]}
-            </button>
-          ))}
+        <div className="mt-2 flex gap-2" data-testid="die-choice">
+          {choice.dice.map((dieIndex) => {
+            const legalDie = diceForToken(state, choice.token).includes(dieIndex);
+            return (
+              <button key={dieIndex} type="button" className="flex-1 rounded-full bg-white py-2 text-sm font-black text-black disabled:opacity-40" disabled={!legalDie} onClick={() => move(choice.token, dieIndex)}>
+                Die {dieIndex === 0 ? "A" : "B"} · {state.dice[dieIndex]}
+              </button>
+            );
+          })}
         </div>
       )}
-      <button type="button" className="btn-primary mt-4 w-full" disabled={state.dice.length > 0 || state.winner !== null || !humanToMove(state)} onClick={roll}>
+      <button type="button" className="btn-primary mt-2 w-full py-2" disabled={state.dice.length > 0 || state.winner !== null || !humanToMove(state)} onClick={roll}>
         {state.winner !== null ? `${winnerLabel(state)} wins` : `Roll for ${turnLabel(state)}`}
       </button>
-      <ul className="mt-3 grid grid-cols-2 gap-2 text-xs text-ink/60">
-        <li>Two dice. Only a single 6 leaves home. The outer track has no safe squares.</li>
-        <li>{players === 2 ? "One roll, then choose Red or Yellow. You do not roll twice." : "Each player has one colour."}</li>
-        <li>A capture sends them home and your seed counts out. Your own colours are safe from you.</li>
-        <li>The home lane needs an exact number. Double 6 rolls again. Three in a row forfeits.</li>
-      </ul>
     </div>
   );
 }
