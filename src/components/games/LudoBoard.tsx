@@ -86,7 +86,7 @@ export function LudoBoard() {
           storageKey="ludo"
           onRestart={() => restart(mode, players)}
           rules={[
-            "Tap an eligible piece, then choose Die A or Die B.",
+            "Tap an eligible piece, then tap the die number you want to spend.",
             "If only one piece can move and a 6 would not bring another out, both dice are spent on it.",
             "A home-lane piece that needs one exact die, and is the only piece that can move, spends that die automatically.",
             "Only a single 6 leaves the yard. The home lane needs an exact number.",
@@ -145,12 +145,20 @@ export function LudoBoard() {
         </div>
       )}
       {choice && (
-        <div className="mt-2 flex gap-2" data-testid="die-choice">
+        <div className="mt-2 flex justify-center gap-3" data-testid="die-choice">
           {choice.dice.map((dieIndex) => {
             const legalDie = diceForToken(state, choice.token).includes(dieIndex);
+            const value = state.dice[dieIndex];
             return (
-              <button key={dieIndex} type="button" className="flex-1 rounded-full bg-white py-2 text-sm font-black text-black disabled:opacity-40" disabled={!legalDie} onClick={() => move(choice.token, dieIndex)}>
-                Die {dieIndex === 0 ? "A" : "B"} · {state.dice[dieIndex]}
+              <button
+                key={dieIndex}
+                type="button"
+                aria-label={String(value)}
+                className="grid h-12 w-12 place-items-center rounded-xl bg-white text-2xl font-black text-black disabled:opacity-40"
+                disabled={!legalDie}
+                onClick={() => move(choice.token, dieIndex)}
+              >
+                {value}
               </button>
             );
           })}

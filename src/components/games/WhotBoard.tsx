@@ -141,25 +141,25 @@ export function CardFace({ card, called, large = false, style = "nigerian" }: { 
   const special = specialName(card, style);
   const wild = card.rank === "whot";
   return (
-    <span className={`grid place-items-center rounded-lg bg-white text-[#0b1220] shadow ${large ? "h-24 w-16" : "h-[4.6rem] w-full"}`}>
+    <span className={`relative block overflow-hidden rounded-lg bg-white shadow ${large ? "h-24 w-24" : "aspect-square w-full"}`}>
       <SuitMark suit={card.suit === "whot" ? called ?? "star" : card.suit} />
-      <span className="text-sm font-black leading-none">{wild ? "20" : card.rank}</span>
-      {wild && <span className="text-[9px] font-black uppercase leading-none">I need</span>}
-      {special && !wild && <span className="px-0.5 text-[8px] font-bold uppercase leading-none">{special}</span>}
+      <span className="absolute left-1/2 top-0.5 z-10 -translate-x-1/2 rounded bg-white px-1 text-sm font-black leading-none text-black ring-1 ring-black/30">
+        {wild ? "20" : card.rank}
+      </span>
+      {wild && <span className="absolute bottom-0.5 left-1/2 z-10 -translate-x-1/2 rounded bg-white px-0.5 text-[8px] font-black uppercase leading-none text-black">I need</span>}
+      {special && !wild && <span className="absolute bottom-0.5 left-1/2 z-10 max-w-[95%] -translate-x-1/2 truncate rounded bg-white px-0.5 text-[8px] font-black uppercase leading-none text-black">{special}</span>}
     </span>
   );
 }
 
 function SuitMark({ suit }: { suit: WhotSuit }) {
-  if (suit === "circle") return <span className="h-7 w-7 rounded-full border-[4px]" style={{ borderColor: SHAPE }} />;
-  if (suit === "triangle") return <span className="h-7 w-7" style={{ clipPath: "polygon(50% 0, 100% 100%, 0 100%)", background: SHAPE }} />;
-  if (suit === "cross") {
-    return (
-      <svg viewBox="0 0 16 28" className="h-8 w-4" aria-hidden>
-        <path fill={SHAPE} d="M6 0h4v6h6v3.2H10V28H6V9.2H0V6h6V0z" />
-      </svg>
-    );
-  }
-  if (suit === "square") return <span className="h-6 w-6 border-[4px]" style={{ borderColor: SHAPE }} />;
-  return <span className="text-2xl leading-none" style={{ color: SHAPE }}>★</span>;
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" aria-hidden>
+      {suit === "circle" && <circle cx="50" cy="54" r="34" fill="none" stroke={SHAPE} strokeWidth="16" />}
+      {suit === "triangle" && <polygon points="50,6 96,94 4,94" fill={SHAPE} />}
+      {suit === "square" && <rect x="12" y="12" width="76" height="76" fill="none" stroke={SHAPE} strokeWidth="16" />}
+      {suit === "cross" && <path fill={SHAPE} d="M34 2h32v28h32v28H66v40H34V58H2V30h32V2z" />}
+      {suit === "star" && <polygon points="50,4 62,36 96,36 68,58 78,92 50,72 22,92 32,58 4,36 38,36" fill={SHAPE} />}
+    </svg>
+  );
 }
