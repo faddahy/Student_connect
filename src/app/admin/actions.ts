@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readStaff } from "@/lib/staff";
+import { isUuid } from "@/lib/uuid";
 
 async function staffAdmin() {
   const staff = await readStaff();
@@ -18,16 +19,17 @@ function refresh() {
 
 export async function setReportStatus(formData: FormData) {
   const admin = await staffAdmin();
-  const id = String(formData.get("id"));
+  const id = String(formData.get("id") || "");
   const status = String(formData.get("status"));
-  if (!["open", "dismissed", "actioned"].includes(status)) return;
+  if (!isUuid(id) || !["open", "dismissed", "actioned"].includes(status)) return;
   await admin.from("reports").update({ status }).eq("id", id);
   refresh();
 }
 
 export async function banUser(formData: FormData) {
   const admin = await staffAdmin();
-  const userId = String(formData.get("userId"));
+  const userId = String(formData.get("userId") || "");
+  if (!isUuid(userId)) return;
   await admin.from("profiles").update({ is_banned: true }).eq("id", userId);
   await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
   await admin.from("reports").update({ status: "actioned" }).eq("reported", userId).eq("status", "open");
@@ -36,7 +38,8 @@ export async function banUser(formData: FormData) {
 
 export async function unbanUser(formData: FormData) {
   const admin = await staffAdmin();
-  const userId = String(formData.get("userId"));
+  const userId = String(formData.get("userId") || "");
+  if (!isUuid(userId)) return;
   await admin.from("profiles").update({ is_banned: false }).eq("id", userId);
   await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
   refresh();
@@ -45,7 +48,7 @@ export async function unbanUser(formData: FormData) {
 export async function removePost(formData: FormData) {
   const admin = await staffAdmin();
   const id = String(formData.get("id") || "");
-  if (!id) return;
+  if (!isUuid(id)) return;
   await admin.from("posts").delete().eq("id", id);
   await admin.from("content_reports").update({ status: "actioned" }).eq("target_type", "post").eq("target_id", id);
   refresh();
@@ -54,7 +57,7 @@ export async function removePost(formData: FormData) {
 export async function removeComment(formData: FormData) {
   const admin = await staffAdmin();
   const id = String(formData.get("id") || "");
-  if (!id) return;
+  if (!isUuid(id)) return;
   await admin.from("post_comments").delete().eq("id", id);
   await admin.from("content_reports").update({ status: "actioned" }).eq("target_type", "comment").eq("target_id", id);
   refresh();
@@ -64,7 +67,7 @@ export async function setContentReportStatus(formData: FormData) {
   const admin = await staffAdmin();
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
-  if (!["open", "dismissed", "actioned"].includes(status)) return;
+  if (!isUuid(id) || !["open", "dismissed", "actioned"].includes(status)) return;
   await admin.from("content_reports").update({ status }).eq("id", id);
   refresh();
 }
@@ -73,7 +76,7 @@ export async function setComplaintStatus(formData: FormData) {
   const admin = await staffAdmin();
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
-  if (!["open", "reviewed"].includes(status)) return;
+  if (!isUuid(id) || !["open", "reviewed"].includes(status)) return;
   await admin.from("complaints").update({ status }).eq("id", id);
   refresh();
 }
@@ -83,7 +86,7 @@ export async function reviewKyc(formData: FormData) {
   const id = String(formData.get("id") || "");
   const userId = String(formData.get("userId") || "");
   const status = String(formData.get("status") || "");
-  if (status !== "approved" && status !== "rejected") return;
+  if (!isUuid(id) || (userId && !isUuid(userId)) || (status !== "approved" && status !== "rejected")) return;
   await admin.from("kyc_submissions").update({ status }).eq("id", id);
   if (userId) await admin.from("profiles").update({ kyc_status: status }).eq("id", userId);
   refresh();
@@ -95,7 +98,7 @@ export async function reviewTransfer(formData: FormData) {
   const userId = String(formData.get("userId") || "");
   const plan = String(formData.get("plan") || "");
   const status = String(formData.get("status") || "");
-  if (status !== "approved" && status !== "rejected") return;
+  if (!isUuid(id) || (userId && !isUuid(userId)) || (status !== "approved" && status !== "rejected")) return;
   await admin.from("bank_transfers").update({ status, reviewed_at: new Date().toISOString() }).eq("id", id);
   if (status === "approved" && userId) {
     await admin.from("profiles").update({
@@ -111,7 +114,7 @@ export async function reviewWithdrawal(formData: FormData) {
   const admin = await staffAdmin();
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
-  if (status !== "approved" && status !== "rejected") return;
+  if (!isUuid(id) || (status !== "approved" && status !== "rejected")) return;
   await admin.from("withdrawal_requests").update({ status }).eq("id", id);
   refresh();
 }
@@ -119,7 +122,7 @@ export async function reviewWithdrawal(formData: FormData) {
 export async function awardPrivileges(formData: FormData) {
   const admin = await staffAdmin();
   const userId = String(formData.get("userId") || "");
-  if (!userId) return;
+  if (!isUuid(userId)) return;
   const plan = String(formData.get("plan") || "");
   const update: Record<string, unknown> = {};
   if (formData.get("blueTick") === "on") update.blue_tick = true;
@@ -139,7 +142,7 @@ export async function setAccountTitle(formData: FormData) {
   const admin = await staffAdmin();
   const userId = String(formData.get("userId") || "");
   const title = String(formData.get("title") || "").trim().slice(0, 24);
-  if (!userId) return;
+  if (!isUuid(userId)) return;
   if (title && (title.toLowerCase() === "founder" || title.toLowerCase() === "golden founder")) return;
   await admin.from("profiles").update({ account_title: title || null }).eq("id", userId);
   refresh();

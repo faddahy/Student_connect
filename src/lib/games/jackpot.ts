@@ -57,7 +57,7 @@ export function createJackpot(rng: () => number = Math.random): JackpotState {
     letters: [0, 0],
     suspects: [3, 3],
     winner: null,
-    message: "Pass one card. Collect four of one shape. The five lights are the signal.",
+    message: "",
     lastSignal: null,
   };
 }
@@ -81,12 +81,34 @@ export function passCard(state: JackpotState, player: number, cardId: string): J
 /** Lights that colour on the partner's board. Every seat can see the boards. */
 export function pressSignal(state: JackpotState, player: number, colour: number): JackpotState {
   if (state.winner !== null || colour < 0 || colour > 4) return state;
-  const next = clone(state);
   const mate = partnerOf(player);
+  if (state.lights[mate][colour]) return state;
+  const next = clone(state);
   next.lights[mate][colour] = true;
   next.lastSignal = { from: player, colour };
-  next.message = `Seat ${player + 1} lit light ${colour + 1} on seat ${mate + 1}. Every player can see it.`;
+  next.message = "";
   return next;
+}
+
+export function resetLights(state: JackpotState): JackpotState {
+  const next = clone(state);
+  next.lights = next.lights.map(() => [false, false, false, false, false]);
+  next.lastSignal = null;
+  return next;
+}
+
+/** One AI seat: signal one unused colour, then pass one card. Calls Jackpot when the pair has four of a shape. */
+export function aiAct(state: JackpotState): JackpotState {
+  if (state.winner !== null) return state;
+  const player = state.turn;
+  if (hasFourOfAShape(state.hands[player]) || hasFourOfAShape(state.hands[partnerOf(player)])) {
+    return resetLights(callJackpot(state, player));
+  }
+  const free = state.lights[partnerOf(player)].findIndex((on) => !on);
+  const signaled = free >= 0 ? pressSignal(state, player, free) : state;
+  const card = signaled.hands[player][0];
+  if (!card || signaled.turn !== player) return signaled;
+  return passCard(signaled, player, card.id);
 }
 
 export function callJackpot(state: JackpotState, player: number): JackpotState {
@@ -103,6 +125,8 @@ export function callJackpot(state: JackpotState, player: number): JackpotState {
     next.message = "Wrong Jackpot. That pair loses a letter.";
   }
   if (next.letters[team] === 7) next.winner = team;
+  next.lights = next.lights.map(() => [false, false, false, false, false]);
+  next.lastSignal = null;
   return next;
 }
 

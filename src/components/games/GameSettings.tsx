@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const LEVELS = ["Easy", "Normal", "Hard"] as const;
 
@@ -8,10 +8,14 @@ export function GameSettings({
   storageKey,
   rules,
   onRestart,
+  gear = false,
+  extra,
 }: {
   storageKey: string;
   rules: string[];
   onRestart: () => void;
+  gear?: boolean;
+  extra?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [score, setScore] = useState(0);
@@ -25,8 +29,8 @@ export function GameSettings({
 
   return (
     <>
-      <button type="button" className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-black" onClick={() => setOpen(true)}>
-        Settings
+      <button type="button" aria-label="Settings" className={gear ? "grid h-8 w-8 place-items-center rounded-full bg-white text-black" : "rounded-full bg-white px-3 py-1.5 text-xs font-black text-black"} onClick={() => setOpen(true)}>
+        {gear ? <span aria-hidden className="text-lg leading-none">⚙</span> : "Settings"}
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/75" onClick={() => setOpen(false)}>
@@ -60,6 +64,7 @@ export function GameSettings({
             >
               {LEVELS.map((item) => <option key={item}>{item}</option>)}
             </select>
+            {extra}
             <p className="mt-4 font-bold">Rules</p>
             <ul className="mt-2 space-y-2 text-sm text-white">
               {rules.map((rule) => <li key={rule}>{rule}</li>)}

@@ -71,7 +71,6 @@ export function LiveFeed({
       <div className="mb-4 flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">{savedOnly ? "Saved" : "Feed"}</h1>
-          <p className="text-sm text-ink/55">{savedOnly ? "Posts you bookmarked." : "Posts from real members. You follow the founder."}</p>
         </div>
         {!savedOnly && <Link href="/groups" className="text-sm font-semibold text-brand-200">Groups</Link>}
       </div>
@@ -101,9 +100,6 @@ export function LiveFeed({
       {visiblePosts.length === 0 && (
         <section className="card text-center">
           <h2 className="text-lg font-bold">{savedOnly ? "Nothing saved yet" : "No posts yet"}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/60">
-            {savedOnly ? "Use the … menu on a post and choose Save / Bookmark." : "The feed is empty. Write the first post above — nothing here is seeded."}
-          </p>
         </section>
       )}
       <div className="space-y-3">

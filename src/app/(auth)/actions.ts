@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isAllowedEmail, isSupabaseConfigured, SITE_URL } from "@/lib/config";
 import { demoRecoveryAccepted, recoveryCodeError } from "@/lib/recovery-code";
+import { safeNext } from "@/lib/safe-path";
 
 async function siteOrigin() {
   const headerList = await headers();
@@ -59,13 +60,13 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
-  const next = String(formData.get("next") || "/feed");
-  if (!isSupabaseConfigured()) await enterDemo(next.startsWith("/") && !next.startsWith("//") ? next : "/feed");
+  const next = safeNext(String(formData.get("next") || "/feed"));
+  if (!isSupabaseConfigured()) await enterDemo(next);
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: friendly(error.message) };
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/feed");
+  redirect(next);
 }
 
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -76,7 +77,7 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${await siteOrigin()}/auth/confirm?next=/reset-password`,
   });
-  if (error) return { error: friendly(error.message) };
+  if (error && /rate limit/i.test(error.message)) return { error: "Too many attempts. Please wait a few minutes and try again." };
   return { message: "sent" };
 }
 

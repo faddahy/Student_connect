@@ -91,9 +91,6 @@ export function KycCapture({ nigerianDefault = true }: { nigerianDefault?: boole
         <button type="button" className={`flex-1 rounded-full py-2 ${nigerian ? "bg-brand-500 text-white" : "text-ink/60"}`} onClick={() => setNigerian(true)}>Nigerian · selfie + NIN</button>
         <button type="button" className={`flex-1 rounded-full py-2 ${!nigerian ? "bg-brand-500 text-white" : "text-ink/60"}`} onClick={() => setNigerian(false)}>Other · selfie + national ID</button>
       </div>
-      <p className="mb-3 text-sm text-ink/65">
-        {requirement.documentLabel}. Photos must come from the live camera. Dropped files and gallery picks are rejected.
-      </p>
       <div className="overflow-hidden rounded-3xl bg-black ring-1 ring-white/10">
         <video ref={videoRef} playsInline autoPlay muted className={`aspect-[3/4] w-full object-cover ${live ? "" : "hidden"}`} />
         {!live && <div className="grid aspect-[3/4] place-items-center text-sm text-ink/50">Camera preview</div>}

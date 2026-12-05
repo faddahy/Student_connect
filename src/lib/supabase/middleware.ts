@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
+import { safeNext } from "@/lib/safe-path";
 
 const PROTECTED = [
   "/discover", "/matches", "/chat", "/profile", "/onboarding", "/admin",
@@ -16,13 +17,17 @@ export async function updateSession(request: NextRequest) {
     if (request.nextUrl.pathname === "/api/demo/persona") {
       const requested = request.nextUrl.searchParams.get("as") || "ada";
       const persona = DEMO_PEOPLE.has(requested) ? requested : "ada";
-      const next = request.nextUrl.searchParams.get("next") || "/feed";
-      const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/feed";
+      const safe = safeNext(request.nextUrl.searchParams.get("next") || "/feed");
       const url = new URL(safe, request.url);
       const host = request.headers.get("host");
       if (host) url.host = host;
       const redirect = NextResponse.redirect(url);
-      redirect.cookies.set("fs_persona", persona, { path: "/", sameSite: "lax" });
+      redirect.cookies.set("fs_persona", persona, {
+        path: "/",
+        sameSite: "lax",
+        httpOnly: true,
+        secure: request.nextUrl.protocol === "https:",
+      });
       return redirect;
     }
     return response;

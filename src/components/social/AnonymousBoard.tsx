@@ -66,7 +66,6 @@ export function AnonymousBoard({
   return (
     <main className="px-4" data-testid="anonymous">
       <h1 className="text-2xl font-extrabold">Anonymous</h1>
-      <p className="mt-1 text-sm text-ink/55">Public gossip groups. Anyone can join. Free members read 1 of every 3 messages.</p>
 
       {!group && (
         <section className="card mt-4">
@@ -102,7 +101,6 @@ export function AnonymousBoard({
           <button type="button" className="rounded-full bg-white px-3 py-1.5 text-sm font-black text-black" onClick={() => { setInside(null); setBody(""); setSent(undefined); }}>Leave group</button>
         </div>
         <p className="mt-1 text-sm text-ink/60">{group.about}</p>
-        <p className="mt-2 text-xs text-white/70">Create group stays closed until you leave.</p>
       </section>
       )}
 

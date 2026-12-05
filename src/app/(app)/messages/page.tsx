@@ -15,7 +15,6 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
     return (
       <main className="px-4">
         <h1 className="text-2xl font-extrabold">Messages</h1>
-        <p className="mt-2 text-sm text-ink/70">Only blue tick members can start or send a direct message. Nothing is stored until Supabase is connected.</p>
         {!blueTick && <p className="mt-3 rounded-2xl bg-white px-3 py-2 text-sm font-semibold text-black">Your account does not have a blue tick, so sending stays closed.</p>}
         {blueTick && <MessageStarter initialUsername={withName} />}
       </main>
@@ -35,7 +34,6 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   return (
     <main className="px-4">
       <h1 className="text-2xl font-extrabold">Messages</h1>
-      <p className="mt-1 text-sm text-ink/70">Direct messages work like any social app. Only a blue tick can start or send one.</p>
       {!blueTick && <p className="mt-3 rounded-2xl bg-white px-3 py-2 text-sm font-semibold text-black">Get a blue tick before you can message someone.</p>}
       {blueTick && <MessageStarter initialUsername={withName} />}
       <ul className="mt-4 space-y-2">
