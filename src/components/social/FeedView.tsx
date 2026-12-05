@@ -100,7 +100,6 @@ export function FeedView({
       {visible.length === 0 && (
         <section className="card text-center">
           <h2 className="text-lg font-bold">No posts yet</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/60">The feed is empty. Nothing here is seeded.</p>
         </section>
       )}
       <div className="space-y-3">

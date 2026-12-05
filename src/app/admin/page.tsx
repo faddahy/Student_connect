@@ -50,10 +50,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   let admin: ReturnType<typeof createAdminClient>;
   try {
     admin = createAdminClient();
-  } catch (error) {
+  } catch {
     return (
       <Shell>
-        <p className="card text-sm">Admin is open for this founder account. The service role key is missing, so the queues cannot load yet. {error instanceof Error ? error.message : ""}</p>
+        <p className="card text-sm">Admin is open for this founder account. The service role key is missing, so the queues cannot load yet.</p>
       </Shell>
     );
   }
@@ -155,7 +155,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <section className="mt-8" id="directory">
         <h2 className="text-lg font-bold">User directory</h2>
-        <p className="mt-1 text-sm text-ink/55">Search by username or email. Accounts that have not finished onboarding are included.</p>
         <form className="mt-3 flex gap-2" action="/admin">
           <input className="input" name="q" defaultValue={q} placeholder="username or email" />
           <button className="btn-primary px-4">Search</button>

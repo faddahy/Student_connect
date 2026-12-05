@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isSupabaseConfigured } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/uuid";
 
 async function viewer() {
   const supabase = await createClient();
@@ -38,7 +39,8 @@ export async function startConversation(username: string) {
 }
 
 export async function sendConversationMessage(conversationId: string, body: string) {
-  const text = body.trim();
+  const text = body.trim().slice(0, 2000);
+  if (!isUuid(conversationId)) return { error: "That conversation is not available." };
   if (!text) return { error: "Write a message." };
   if (!isSupabaseConfigured()) return { error: "Connect Supabase before messages can be saved." };
   const current = await viewer();

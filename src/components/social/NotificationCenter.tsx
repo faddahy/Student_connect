@@ -48,12 +48,6 @@ export function NotificationCenter({
   return (
     <main className="px-4">
       <h1 className="text-2xl font-extrabold">Notifications</h1>
-      <p className="mt-1 text-sm text-ink/55">Reorder the tabs. New, seen, and opened notices use three different colours.</p>
-      <ul className="mt-3 space-y-1 text-xs text-ink/70">
-        <li className="rounded-xl bg-amber-400/20 px-2 py-1">New — you have not opened this list since it arrived.</li>
-        <li className="rounded-xl bg-sky-400/15 px-2 py-1">Seen — the list was opened, and the notice is still waiting.</li>
-        <li className="rounded-xl bg-white/5 px-2 py-1">Opened — you tapped through to it.</li>
-      </ul>
       <div className="mt-4 flex gap-2 overflow-x-auto" role="tablist">
         {tabs.map((tab, index) => (
           <div

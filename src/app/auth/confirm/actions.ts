@@ -3,13 +3,9 @@
 import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-path";
 
 export type ConfirmState = { error?: string };
-
-function safeNext(value: string): string {
-  if (!value.startsWith("/") || value.startsWith("//")) return "/reset-password";
-  return value;
-}
 
 function explain(message: string): string {
   if (/code verifier/i.test(message)) {
@@ -26,7 +22,9 @@ export async function completeRecovery(_prev: ConfirmState, formData: FormData):
   const code = String(formData.get("code") || "");
   const tokenHash = String(formData.get("token_hash") || "");
   const type = (String(formData.get("type") || "recovery") || "recovery") as EmailOtpType;
-  const next = safeNext(String(formData.get("next") || "/reset-password"));
+  const next = safeNext(String(formData.get("next") || "/reset-password"), "/reset-password");
+  const allowed = new Set(["signup", "invite", "magiclink", "recovery", "email_change", "email"]);
+  if (!allowed.has(type)) return { error: "This link has no token. Request a new reset email." };
   const supabase = await createClient();
   if (tokenHash) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });

@@ -99,9 +99,12 @@ export function LudoBoard() {
           </div>
         </details>
       </div>
-      <p className="mt-1 line-clamp-1 text-xs text-white">{state.message}</p>
-      {shown && <p className="mb-2 text-center text-sm font-semibold">Rolled {shown[0]} and {shown[1]}.</p>}
-      <div className="relative mx-auto mt-1 aspect-square w-full max-w-[18rem] shrink">
+      <div className="mt-1 flex justify-center gap-1">
+        {(state.players === 2 ? [1] : [1, 2, 3]).map((player) => (
+          <span key={player} className="rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-bold text-white">{turnLabel(state, player)}</span>
+        ))}
+      </div>
+      <div className="relative mx-auto mt-1 aspect-square w-full max-w-[13.5rem] shrink">
         <div className="grid h-full w-full grid-cols-[repeat(15,minmax(0,1fr))] gap-px rounded-2xl bg-[#10203a] p-1">
           {cells.map((cell) => (
             <div key={cell.key} className="relative" style={{ background: cell.bg }}>
@@ -144,8 +147,9 @@ export function LudoBoard() {
           ))}
         </div>
       )}
+      <div className="mt-auto flex flex-1 flex-col items-center justify-end gap-2 pb-1" data-testid="ludo-user">
       {choice && (
-        <div className="mt-2 flex justify-center gap-3" data-testid="die-choice">
+        <div className="flex justify-center gap-4" data-testid="die-choice">
           {choice.dice.map((dieIndex) => {
             const legalDie = diceForToken(state, choice.token).includes(dieIndex);
             const value = state.dice[dieIndex];
@@ -154,7 +158,7 @@ export function LudoBoard() {
                 key={dieIndex}
                 type="button"
                 aria-label={String(value)}
-                className="grid h-12 w-12 place-items-center rounded-xl bg-white text-2xl font-black text-black disabled:opacity-40"
+                className="grid h-16 w-16 place-items-center rounded-2xl bg-white text-4xl font-black text-black disabled:opacity-40"
                 disabled={!legalDie}
                 onClick={() => move(choice.token, dieIndex)}
               >
@@ -164,9 +168,16 @@ export function LudoBoard() {
           })}
         </div>
       )}
-      <button type="button" className="btn-primary mt-2 w-full py-2" disabled={state.dice.length > 0 || state.winner !== null || !humanToMove(state)} onClick={roll}>
+      {!choice && shown && (
+        <div className="flex gap-4 text-5xl font-black text-white">
+          <span>{shown[0]}</span>
+          <span>{shown[1]}</span>
+        </div>
+      )}
+      <button type="button" className="btn-primary w-full py-3 text-lg" disabled={state.dice.length > 0 || state.winner !== null || !humanToMove(state)} onClick={roll}>
         {state.winner !== null ? `${winnerLabel(state)} wins` : `Roll for ${turnLabel(state)}`}
       </button>
+      </div>
     </div>
   );
 }

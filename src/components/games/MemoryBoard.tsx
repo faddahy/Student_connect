@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CardFace, WhotBack } from "@/components/games/WhotBoard";
 import { GameSettings } from "@/components/games/GameSettings";
 import { labelSuit, type WhotSuit } from "@/lib/games/whot";
 import { createMemory, flipMemory, type MemoryCall, type MemoryState } from "@/lib/games/whot-memory";
@@ -55,7 +56,7 @@ export function MemoryBoard() {
         <GameSettings storageKey="whot-memory" rules={RULES} onRestart={() => restart()} />
       </div>
       <p className="mt-1 text-xs font-bold text-white">
-        Seat {state.turn + 1} · {state.callsLeft[state.turn]} calls · {state.scores.map((score, index) => `${index + 1}:${score}`).join(" ")}
+        {state.callsLeft[state.turn]} · {state.scores.join(" ")}
       </p>
       <div className="mt-1 flex gap-1">
         <select className="input h-8 py-0 text-xs text-black" aria-label="Called shape" value={call.suit} onChange={(event) => setCall({ ...call, suit: event.target.value as WhotSuit })}>
@@ -65,23 +66,16 @@ export function MemoryBoard() {
           {NUMBERS.map((number) => <option key={number}>{number}</option>)}
         </select>
       </div>
-      <div className="mt-2 grid grid-cols-5 gap-1">
+      <div className="mt-1 grid min-h-0 flex-1 grid-cols-5 grid-rows-4 gap-1">
         {state.cards.map((card, index) => {
           const open = card.out || flash === index;
           return (
-            <button
-              key={card.id}
-              type="button"
-              className="grid h-10 place-items-center rounded-md text-[10px] font-black"
-              style={{ background: open ? "#ffffff" : "#111827", color: open ? "#0b1220" : "#ffffff" }}
-              onClick={() => flip(index)}
-            >
-              {open ? `${card.rank === "whot" ? 20 : card.rank} ${card.suit.slice(0, 1).toUpperCase()}` : "?"}
+            <button key={card.id} type="button" className="min-h-0" onClick={() => flip(index)}>
+              {open ? <CardFace card={card} className="h-full w-full" /> : <WhotBack className="h-full w-full" />}
             </button>
           );
         })}
       </div>
-      <p className="mt-1 line-clamp-2 text-xs text-white">{state.message}</p>
     </div>
   );
 }

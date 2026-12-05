@@ -69,6 +69,8 @@ describe("jackpot", () => {
     const lit = pressSignal(state, 0, 2);
     expect(lit.lights[2][2]).toBe(true);
     expect(lit.lights[0][2]).toBe(false);
+    expect(pressSignal(lit, 0, 2)).toBe(lit);
+    expect(callJackpot(lit, 0).lights[2].some(Boolean)).toBe(false);
     const four = { ...state, hands: state.hands.map((hand) => hand.map((card) => ({ ...card }))) as typeof state.hands };
     four.hands[1] = [
       { id: "a", suit: "star", rank: 1 },

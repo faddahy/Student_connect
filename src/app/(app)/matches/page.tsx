@@ -50,7 +50,6 @@ export default async function MatchesPage() {
         <div className="card mt-6 text-center">
           <div className="text-5xl">💌</div>
           <p className="mt-3 font-semibold">No matches yet</p>
-          <p className="mt-1 text-sm text-ink/60">When someone you liked likes you back, they&apos;ll show up here.</p>
           <Link href="/discover" className="btn-primary mt-5">Start discovering</Link>
         </div>
       )}

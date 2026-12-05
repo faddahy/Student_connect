@@ -14,7 +14,6 @@ export function MarketplaceBoard({ listings, canSell }: { listings: LiveListing[
       <div className="flex items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold">Marketplace</h1>
-          <p className="text-sm text-ink/55">Goods from verified members.</p>
         </div>
         {canSell && <Link href="/marketplace/new" className="btn-primary px-3 py-2 text-sm">List an item</Link>}
       </div>
@@ -78,7 +77,6 @@ export function ListingForm({ userId }: { userId: string }) {
   return (
     <main className="px-4">
       <h1 className="text-2xl font-extrabold">List an item</h1>
-      <p className="mt-1 text-sm text-ink/55">3 to 5 photos, from different angles.</p>
       <form
         className="mt-4 space-y-3"
         onSubmit={(event) => {
@@ -99,7 +97,6 @@ export function ListingForm({ userId }: { userId: string }) {
         <input id="price" className="input" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Leave blank to discuss" />
         <label className="label" htmlFor="photos">Photos ({photos.length}/5)</label>
         <input id="photos" className="input" type="file" accept="image/*" multiple onChange={(event) => void onFiles(event.target.files)} />
-        <p className="text-xs text-ink/45">Buyers reach you from your profile. Keep faces and private details out of the photos.</p>
         {error && <p className="text-sm text-rose-300">{error}</p>}
         <button className="btn-primary w-full" disabled={busy || photos.length < 3}>Publish listing</button>
       </form>
